@@ -1,0 +1,9 @@
+name = "pulse-auth"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+# Non-secret values only. WHOOP_CLIENT_SECRET is set with `npx wrangler secret put WHOOP_CLIENT_SECRET`.
+[vars]
+WHOOP_CLIENT_ID = "f17532f8-fa69-49f0-b6e4-73164e4623e6"
+REDIRECT_URI = "https://whoop.evaristocaribeiro.com/"
+ALLOWED_ORIGINS = "https://whoop.evaristocaribeiro.com,http://localhost:8080"
