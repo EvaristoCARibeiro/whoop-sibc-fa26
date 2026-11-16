@@ -11,9 +11,10 @@ import { renderActivityGoal, renderActivitiesSection } from "./activity-render.j
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
-import { fourWeekWindow, weekStart } from "./time.js";
+import { fourWeekWindow, weekStart, dateKey } from "./time.js";
 import { readSchedule, writeSchedule, ensureSchedule } from "./schedule.js";
 import { buildProgressViewModel } from "./progress.js";
+import { deriveStatuses, dailyPercent, lastSyncAt } from "./status.js";
 import { renderProgress } from "./progress-render.js";
 import { sumSeconds } from "./metrics.js";
 
@@ -82,8 +83,8 @@ async function renderHomePlan() {
   const request = ++homeRequest;
   const now = new Date();
   const savedPlan = readPlan(localStorage, userId);
-  const draw = (weekMinutes) =>
-    renderPlanCard($("plan-card"), $("plan-badge"), buildPlanCardViewModel({ sample: SAMPLE_MODE, savedPlan, now, weekMinutes }));
+  const draw = (weekMinutes, daily = null) =>
+    renderPlanCard($("plan-card"), $("plan-badge"), buildPlanCardViewModel({ sample: SAMPLE_MODE, savedPlan, now, weekMinutes, daily }));
   draw(null);
   if (SAMPLE_MODE || !savedPlan) return;
   const workouts = await loadWeekWorkouts(now);
@@ -91,7 +92,13 @@ async function renderHomePlan() {
   const expanded = $("plan-card").querySelector('[aria-expanded="true"]');
   if (!workouts || request !== homeRequest || currentRoute !== "home" || expanded) return;
   const ws = weekStart(now);
-  draw({ strain: sumSeconds(workouts, "strain", ws) / 60, recovery: sumSeconds(workouts, "recovery", ws) / 60 });
+  const schedule = readSchedule(localStorage, userId);
+  const types = savedPlan.activities.map((a) => a.type);
+  const daily = schedule?.weekStart === dateKey(ws)
+    ? dailyPercent(deriveStatuses(schedule.items, workouts, now, null, { types, ws }), now, ws)
+    : null;
+  // Whole minutes, rounded down, so Home matches the Plan Progress ring.
+  draw({ strain: Math.floor(sumSeconds(workouts, "strain", ws) / 60), recovery: Math.floor(sumSeconds(workouts, "recovery", ws) / 60) }, daily);
 }
 
 let progressRequest = 0;
@@ -103,10 +110,11 @@ async function showProgress() {
   if (changed) writeSchedule(localStorage, userId, schedule);
   $("suggestions-error").hidden = true;
   renderProgress(buildProgressViewModel({ plan, schedule, workouts: null, now }));
-  const workouts = await loadWeekWorkouts(now);
+  // The sync marker is optional: if it fails, nothing turns MISSED (due items wait as AWAITING SYNC).
+  const [workouts, cycle] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null)]);
   if (request !== progressRequest || currentRoute !== "plan-progress") return;
   $("suggestions-error").hidden = workouts !== null;
-  if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now }));
+  if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts) }));
 }
 
 let metricsRequest = 0;

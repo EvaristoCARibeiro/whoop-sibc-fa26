@@ -48,7 +48,7 @@ function activityGoal(activity, weekMinutes) {
   return { id: `${activity.type}-time`, label: name, kind: "cumulative", value, target: metric?.targetMinutes ?? 0 };
 }
 
-export function buildPlanCardViewModel({ sample = false, savedPlan = null, now, weekMinutes = null }) {
+export function buildPlanCardViewModel({ sample = false, savedPlan = null, now, weekMinutes = null, daily = null }) {
   if (!sample && !savedPlan) return { mode: "empty" };
   const rawGoals = sample
     ? SAMPLE_GOALS
@@ -59,7 +59,7 @@ export function buildPlanCardViewModel({ sample = false, savedPlan = null, now, 
     name: PLAN_NAME,
     daysLeft: daysLeftLabel(daysLeftInWeek(now)),
     weekly: percentBlock(sample || weekMinutes ? weeklyPercent(goals) : null),
-    daily: percentBlock(sample ? SAMPLE_DAILY_PERCENT : null),
+    daily: percentBlock(sample ? SAMPLE_DAILY_PERCENT : daily),
     goals,
   };
 }

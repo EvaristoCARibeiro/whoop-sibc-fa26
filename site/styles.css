@@ -511,3 +511,10 @@ a.add-button { text-decoration: none; }
   .time-card-values { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .time-bar-fill { transition: none; } }
+.suggestion.is-done { border: 2px solid var(--recovery-high); }
+.suggestion.is-missed { border: 2px solid var(--recovery-low); }
+.suggestion.is-extra { border: 2px solid var(--toggle-on); }
+.suggestion.is-done .suggestion-status { color: var(--recovery-high); }
+.suggestion.is-missed .suggestion-status { color: var(--recovery-low); }
+.suggestion.is-extra .suggestion-status { color: var(--toggle-on); }
+.suggestion-status { text-align: right; max-width: 80px; }

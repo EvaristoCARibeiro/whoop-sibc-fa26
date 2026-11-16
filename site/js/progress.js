@@ -1,10 +1,12 @@
 // Pure: plan + schedule + this week's workouts -> the Plan Progress page view model (13.15, 13.16.5).
-// Statuses beyond PLANNED arrive in slice 4; until then a session whose time has passed shows "—".
+// While workouts are loading or failed, a session whose time has passed shows "—" (never a guess).
 import { weekStart, formatHMMSS, formatClock } from "./time.js";
 import { sumSeconds } from "./metrics.js";
 import { targetMinutes } from "./ideal-week.js";
 import { itemEnd } from "./schedule.js";
 import { percentBlock } from "./plan-card.js";
+import { deriveStatuses, dailyPercent } from "./status.js";
+import { weekdayIndex } from "./time.js";
 
 const DASH = "—";
 const DAY_ABBR = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -61,17 +63,59 @@ export function suggestionCard(item, ws, now) {
   };
 }
 
-// workouts: an array once loaded, or null while loading or after a failure.
-export function buildProgressViewModel({ plan, schedule, workouts, now }) {
+const STYLE = { PLANNED: "planned", "AWAITING SYNC": "planned", DONE: "done", MISSED: "missed", EXTRA: "extra" };
+
+function actual(workout) {
+  const start = new Date(workout.start);
+  const minutes = Math.round((Date.parse(workout.end) - start.getTime()) / 60000);
+  return { day: weekdayIndex(start), clock: formatClock(start.getHours() * 60 + start.getMinutes()), minutes };
+}
+
+export function entryCard(entry, ws) {
+  if (entry.kind === "extra") {
+    const a = actual(entry.workout);
+    const title = String(entry.workout.sport_name ?? "").trim().toUpperCase() || "ACTIVITY";
+    return {
+      id: `extra-${entry.workout.id ?? entry.at}`,
+      day: DAY_ABBR[a.day],
+      title,
+      subtitle: `${a.clock} · ${a.minutes} min`,
+      status: "EXTRA",
+      style: "extra",
+      label: `${DAY_FULL[a.day]}, ${title.toLowerCase()}, ${a.clock}, ${a.minutes} minutes, extra`,
+    };
+  }
+  const { item, status } = entry;
+  const kind = item.type === "strain" ? "strain activity" : "recovery activity";
+  const done = status === "DONE" ? actual(entry.workout) : null;
+  const time = done ? done.clock : formatClock(item.startMin);
+  const length = done ? `${done.minutes} min` : `~${item.durationMin} min`;
+  return {
+    id: item.id,
+    day: DAY_ABBR[item.day],
+    title: kind.toUpperCase(),
+    subtitle: `${time} · ${length}`,
+    status,
+    style: STYLE[status],
+    label: `${DAY_FULL[item.day]}, ${kind}, ${time}, ${done ? `${done.minutes} minutes` : `about ${item.durationMin} minutes`}, ${status.toLowerCase()}`,
+  };
+}
+
+// workouts: an array once loaded, or null while loading or after a failure. syncAt: Date or null.
+export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt = null }) {
   const ws = weekStart(now);
   const types = TYPES.filter((t) => plan.activities.some((a) => a.type === t));
   const cards = types.map((type) => activityTimeCard(type, workouts ? sumSeconds(workouts, type, ws) : null));
   const weekly = workouts ? (cards.reduce((sum, c) => sum + c.progress, 0) / cards.length) * 100 : null;
   const items = [...(schedule?.items ?? [])].sort((a, b) => a.day - b.day || a.startMin - b.startMin);
+  if (!workouts) {
+    return { weekly: percentBlock(null), daily: percentBlock(null), cards, activities: items.map((item) => suggestionCard(item, ws, now)) };
+  }
+  const entries = deriveStatuses(items, workouts, now, syncAt, { types, ws });
   return {
     weekly: percentBlock(weekly),
-    daily: percentBlock(null),
+    daily: percentBlock(dailyPercent(entries, now, ws)),
     cards,
-    activities: items.map((item) => suggestionCard(item, ws, now)),
+    activities: entries.map((e) => entryCard(e, ws)),
   };
 }

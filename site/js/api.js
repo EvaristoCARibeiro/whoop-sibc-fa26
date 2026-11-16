@@ -41,7 +41,18 @@ export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), no
     throw new Error("workout history exceeded the page limit");
   }
 
+  let cycleCache = null;
+
   return {
+    // The most recent cycle record, used only as a sync marker (its updated_at). Cached for 5 minutes.
+    latestCycle() {
+      if (cycleCache && now() - cycleCache.at < WORKOUT_CACHE_MS) return cycleCache.promise;
+      const promise = getJson("v2/cycle?limit=1").then((body) => body.records?.[0] ?? null);
+      cycleCache = { at: now(), promise };
+      promise.catch(() => { cycleCache = null; });
+      return promise;
+    },
+
     // Every workout that started in [start, end), across all pages. Cached for 5 minutes.
     workoutsBetween(start, end) {
       const key = `${start.toISOString()}|${end?.toISOString() ?? ""}`;

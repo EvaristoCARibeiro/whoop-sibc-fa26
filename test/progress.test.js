@@ -159,7 +159,7 @@ test("suggestion cards: time order, planned versus already due", () => {
     { id: "strain-4-360", type: "strain", day: 4, startMin: 360, durationMin: 45 },
     { id: "recovery-0-1110", type: "recovery", day: 0, startMin: 1110, durationMin: 20 },
   ] };
-  const vm = buildProgressViewModel({ plan, schedule, workouts: [], now: wednesday });
+  const vm = buildProgressViewModel({ plan, schedule, workouts: null, now: wednesday }); // loading
   assert.deepEqual(vm.activities.map((a) => [a.day, a.title, a.subtitle, a.status]), [
     ["MON", "RECOVERY ACTIVITY", "6:30 PM · ~20 min", "—"],
     ["FRI", "STRAIN ACTIVITY", "6:00 AM · ~45 min", "PLANNED"],
