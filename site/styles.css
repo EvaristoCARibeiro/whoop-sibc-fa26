@@ -518,3 +518,32 @@ a.add-button { text-decoration: none; }
 .suggestion.is-missed .suggestion-status { color: var(--recovery-low); }
 .suggestion.is-extra .suggestion-status { color: var(--toggle-on); }
 .suggestion-status { text-align: right; max-width: 80px; }
+
+/* Ghost rows: today's suggested sessions */
+.activity.is-ghost { margin: 0 -8px; padding: 6px 8px; border: 1.5px dashed rgba(139, 149, 163, 0.45); border-radius: 12px; }
+.activity.is-ghost .activity-label { color: var(--text); }
+.badge.badge-ghost { background: transparent; border: 1.5px dashed rgba(139, 149, 163, 0.45); color: var(--text-2); }
+.badge-ghost .icon { fill: var(--text-2); }
+.badge-ghost .icon-line { fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; }
+.activity.is-ghost .tick { width: 0; border-left: 1px dashed var(--text-2); background: none; }
+.activity.is-missed { border: 1.5px solid var(--recovery-low); }
+.activity.is-missed .badge-ghost span { color: var(--recovery-low); }
+
+/* My Journal placeholder card */
+.journal-card { margin-top: 14px; padding: 20px; }
+.journal-head { display: flex; justify-content: space-between; align-items: center; }
+.journal-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.1em; }
+.journal-chevron { width: 10px; height: 18px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.journal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 28px 0 0; padding: 0; list-style: none; }
+.journal-week li { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--text-2); font-size: 15px; font-weight: 700; letter-spacing: 0.1em; }
+.journal-week li.is-today { color: var(--text); }
+.journal-week span { width: 30px; height: 30px; border: 3px solid rgba(255, 255, 255, 0.45); border-radius: 50%; }
+.journal-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
+.journal-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.1em; text-align: center; text-decoration: none; }
+.journal-button svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 360px) {
+  .journal-week li { font-size: 12px; letter-spacing: 0.04em; }
+  .journal-week span { width: 26px; height: 26px; }
+  .journal-button { font-size: 13px; }
+}
+.activity.is-ghost .activity-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }

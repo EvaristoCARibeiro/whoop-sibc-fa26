@@ -34,7 +34,7 @@ function formatDuration(ms) {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function formatTime(iso, timeZone) {
+export function formatTime(iso, timeZone) {
   if (!iso) return null;
   return new Date(iso)
     .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone })
@@ -53,7 +53,8 @@ function workoutBadge(record) {
   return strain === null ? DASH : strain.toFixed(1);
 }
 
-function buildActivities({ cycle, sleep, sleeps, workouts }, timeZone) {
+// Rows with their start time (ms), for merging planned ghost rows in by time.
+export function activityEntries({ cycle, sleep, sleeps, workouts }, timeZone) {
   const cycleStart = cycle ? Date.parse(cycle.start) : NaN;
   const inCycle = (record) => Date.parse(record.start) >= cycleStart;
   const sleepRecords = [...(sleep ? [sleep] : []), ...(sleeps ?? []).filter(inCycle)];
@@ -66,12 +67,19 @@ function buildActivities({ cycle, sleep, sleeps, workouts }, timeZone) {
     .filter(({ record }) => !seen.has(record.id) && seen.add(record.id))
     .sort((a, b) => Date.parse(a.record.start) - Date.parse(b.record.start))
     .map(({ record, workout }) => ({
-      kind: workout ? "workout" : record.nap ? "nap" : "sleep",
-      label: workout ? (record.sport_name || "activity").toUpperCase() : record.nap ? "NAP" : "SLEEP",
-      badge: workout ? workoutBadge(record) : sleepBadge(record),
-      start: formatTime(record.start, timeZone),
-      end: formatTime(record.end, timeZone),
+      at: Date.parse(record.start),
+      row: {
+        kind: workout ? "workout" : record.nap ? "nap" : "sleep",
+        label: workout ? (record.sport_name || "activity").toUpperCase() : record.nap ? "NAP" : "SLEEP",
+        badge: workout ? workoutBadge(record) : sleepBadge(record),
+        start: formatTime(record.start, timeZone),
+        end: formatTime(record.end, timeZone),
+      },
     }));
+}
+
+function buildActivities(data, timeZone) {
+  return activityEntries(data, timeZone).map((entry) => entry.row);
 }
 
 export function buildViewModel(data = {}, { timeZone } = {}) {

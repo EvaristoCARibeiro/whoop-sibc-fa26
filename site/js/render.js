@@ -58,7 +58,28 @@ export function createRing(kind, label) {
   };
 }
 
+// The person-figure used for recovery (same drawing as the plan pages).
+function seated() {
+  const svg = svgEl("svg", { viewBox: "0 0 24 24", class: "icon icon-line", "aria-hidden": "true" });
+  svg.append(svgEl("circle", { cx: 12, cy: 5, r: 2.2 }), svgEl("path", { d: "M12 8v6M12 10l-5 3M12 10l5 3M4 19c3-3 13-3 16 0M7 17l5 2 5-2" }));
+  return svg;
+}
+
+// A suggested session from the plan that has not happened yet (or was missed). Not tappable.
+function plannedRow(activity) {
+  const row = el("li", `activity is-ghost${activity.state === "missed" ? " is-missed" : ""}`);
+  row.setAttribute("aria-label", activity.ariaLabel);
+  const badge = el("div", "badge badge-ghost");
+  badge.append(activity.type === "recovery" ? seated() : icon("bolt"), el("span", null, activity.badge));
+  const times = el("div", "times");
+  times.append(el("span", null, activity.start), el("span", "tick"), el("span", null, activity.end));
+  row.append(badge, el("div", "activity-label", activity.label), times);
+  for (const child of row.children) child.setAttribute("aria-hidden", "true");
+  return row;
+}
+
 function activityRow(activity) {
+  if (activity.kind === "planned") return plannedRow(activity);
   const row = el("li", "activity");
   const badge = el("div", `badge badge-${activity.kind === "workout" ? "workout" : "sleep"}`);
   badge.append(icon(activity.kind === "workout" ? "bolt" : "moon"), el("span", null, activity.badge));

@@ -1,7 +1,8 @@
 import { CONFIG } from "../config.js";
 import { createAuth, SignedOutError } from "./auth.js";
 import { createApi } from "./api.js";
-import { buildViewModel } from "./today.js";
+import { buildViewModel, activityEntries } from "./today.js";
+import { plannedEntries, mergePlannedRows, mergeWorkouts } from "./planned-rows.js";
 import { createRing, renderActivities, renderLoadingRows } from "./render.js";
 import { PLAN_NAME, METRICS } from "./constants.js";
 import { parseRoute, updateStack, backAction } from "./route.js";
@@ -11,7 +12,7 @@ import { renderActivityGoal, renderActivitiesSection } from "./activity-render.j
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
-import { fourWeekWindow, weekStart, dateKey } from "./time.js";
+import { fourWeekWindow, weekStart, dateKey, startOfDay, weekdayIndex } from "./time.js";
 import { readSchedule, writeSchedule, ensureSchedule } from "./schedule.js";
 import { buildProgressViewModel } from "./progress.js";
 import { deriveStatuses, dailyPercent, lastSyncAt } from "./status.js";
@@ -192,6 +193,31 @@ function showRoute() {
   }
 }
 
+// Today's real rows plus ghost rows for today's suggested sessions (plan mode only).
+// todayWorkouts: workouts since local midnight, or null while loading or after a failure.
+function homeRows(data, vm, todayWorkouts) {
+  const plan = readPlan(localStorage, userId);
+  if (!plan || SAMPLE_MODE) return vm.activities;
+  const now = new Date();
+  const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
+  if (changed) writeSchedule(localStorage, userId, schedule);
+  const workouts = todayWorkouts ? mergeWorkouts(todayWorkouts, data.workouts) : null;
+  const ghosts = plannedEntries({
+    items: schedule.items,
+    workouts,
+    now,
+    syncAt: workouts ? lastSyncAt(data.cycle, workouts) : null,
+    types: plan.activities.map((a) => a.type),
+    ws: weekStart(now),
+  });
+  return mergePlannedRows(activityEntries(data), ghosts);
+}
+
+function markJournalToday() {
+  const today = weekdayIndex(new Date());
+  [...$("journal-week").children].forEach((li, i) => li.classList.toggle("is-today", i === today));
+}
+
 function render(vm) {
   $("initials").textContent = vm.initials;
   rings.sleep.set(vm.sleep, 100);
@@ -209,11 +235,18 @@ async function load() {
     $("dashboard").classList.add("is-loading");
     renderLoadingRows($("activities"));
   }
+  markJournalToday();
+  // Since-midnight workouts, only for matching ghost rows; started alongside the other calls.
+  const todayWorkouts = api.workoutsBetween(startOfDay(new Date())).catch(() => null);
   try {
     const data = await api.loadToday();
     userId = data.profile?.user_id ?? null;
     if (currentRoute !== parseRoute(location.hash)) showRoute();
-    render(buildViewModel(data));
+    const vm = buildViewModel(data);
+    render({ ...vm, activities: homeRows(data, vm, null) });
+    todayWorkouts.then((workouts) => {
+      if (workouts) renderActivities($("activities"), homeRows(data, vm, workouts));
+    });
     if (currentRoute === "home") renderHomePlan();
     hasRendered = true;
     $("notice").hidden = true;
