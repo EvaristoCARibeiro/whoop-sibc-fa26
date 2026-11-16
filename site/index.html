@@ -44,6 +44,46 @@
       <h3 class="card-title">TODAY'S ACTIVITIES</h3>
       <ul id="activities" class="activities"></ul>
     </section>
+    <div class="plan-title-row">
+      <h2 class="section-title">My Plan</h2>
+      <span id="plan-badge" class="new-badge" aria-hidden="true" hidden>NEW</span>
+    </div>
+    <div id="plan-card"></div>
+  </main>
+
+  <main id="view-plans" class="page" hidden>
+    <header class="page-header">
+      <button type="button" class="back-button" data-back aria-label="Back">
+        <svg viewBox="0 0 14 24" aria-hidden="true"><path d="M12 2 2 12l10 10"/></svg>
+      </button>
+      <span class="page-title">PLAN OVERVIEW</span>
+    </header>
+    <h1 class="page-heading" tabindex="-1">Select a Weekly Plan</h1>
+    <a class="plan-choice" href="#/plans/custom">
+      <svg class="notebook-icon" viewBox="0 0 28 28" aria-hidden="true"><path d="M6 3h13a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H6zM6 3v22M3 8h5M3 14h5M3 20h5M17 18l7-7 2 2-7 7-3 1z"/></svg>
+      <span class="plan-choice-name" data-plan-name></span>
+    </a>
+  </main>
+
+  <main id="view-plan-details" class="page" hidden>
+    <header class="page-header">
+      <button type="button" class="back-button" data-back aria-label="Back">
+        <svg viewBox="0 0 14 24" aria-hidden="true"><path d="M12 2 2 12l10 10"/></svg>
+      </button>
+      <span class="page-title">PLAN DETAILS</span>
+    </header>
+    <h1 class="page-heading" tabindex="-1" data-plan-name></h1>
+    <h2 class="details-section-title">Metrics <span id="metrics-count" class="count"></span></h2>
+    <div id="metrics" class="metrics"></div>
+    <h2 class="details-section-title">Activities <span class="count">(0)</span></h2>
+    <section class="card activities-select">
+      <h3 class="select-label">SELECT YOUR ACTIVITIES</h3>
+      <!-- Opens the Activity Goal page once it exists (next slice). -->
+      <button type="button" class="add-button" aria-disabled="true">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14"/></svg>
+        ADD ACTIVITIES
+      </button>
+    </section>
   </main>
 </body>
 </html>

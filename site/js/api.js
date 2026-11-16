@@ -1,4 +1,9 @@
-export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a) }) {
+const WORKOUT_PAGE_LIMIT = 10;
+const WORKOUT_CACHE_MS = 5 * 60 * 1000;
+
+export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), now = Date.now }) {
+  // key -> { at, promise }. A pending or fresh entry is reused; a failed one is dropped.
+  const workoutCache = new Map();
   async function get(path) {
     const send = (token) =>
       fetchFn(`${workerUrl}/api/${path}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -21,7 +26,33 @@ export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a) }) 
     return res.json();
   }
 
+  async function fetchWorkoutPages(start, end) {
+    const records = [];
+    let nextToken = null;
+    for (let page = 0; page < WORKOUT_PAGE_LIMIT; page++) {
+      const params = new URLSearchParams({ start: start.toISOString(), limit: "25" });
+      if (end) params.set("end", end.toISOString());
+      if (nextToken) params.set("nextToken", nextToken);
+      const body = await getJson(`v2/activity/workout?${params}`);
+      records.push(...(body.records ?? []));
+      nextToken = body.next_token;
+      if (!nextToken) return records;
+    }
+    throw new Error("workout history exceeded the page limit");
+  }
+
   return {
+    // Every workout that started in [start, end), across all pages. Cached for 5 minutes.
+    workoutsBetween(start, end) {
+      const key = `${start.toISOString()}|${end?.toISOString() ?? ""}`;
+      const cached = workoutCache.get(key);
+      if (cached && now() - cached.at < WORKOUT_CACHE_MS) return cached.promise;
+      const promise = fetchWorkoutPages(start, end);
+      workoutCache.set(key, { at: now(), promise });
+      promise.catch(() => workoutCache.delete(key));
+      return promise;
+    },
+
     async loadToday() {
       const [profile, cycles] = await Promise.all([
         getJson("v2/user/profile/basic"),
