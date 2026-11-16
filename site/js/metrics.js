@@ -4,9 +4,15 @@ import { fourWeekWindow, formatHMM } from "./time.js";
 
 const DASH = "—";
 
+// The API's spelling may differ from the app's ("ice_bath", "Ice Bath"), so both sides are normalized.
+export function normalizeSportName(name) {
+  return String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const RECOVERY_NAMES = new Set(RECOVERY_SPORT_NAMES.map(normalizeSportName));
+
 export function classifyWorkout(workout) {
-  const name = (workout.sport_name ?? "").trim().toLowerCase();
-  return RECOVERY_SPORT_NAMES.includes(name) ? "recovery" : "strain";
+  return RECOVERY_NAMES.has(normalizeSportName(workout.sport_name)) ? "recovery" : "strain";
 }
 
 // Minutes of one type's workouts that started in [start, end) and have a valid end.

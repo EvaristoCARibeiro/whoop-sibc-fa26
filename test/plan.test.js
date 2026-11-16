@@ -105,9 +105,14 @@ const workout = (start, minutes, sport_name = "running") => ({
   end: new Date(start.getTime() + minutes * 60000).toISOString(),
 });
 
-test("classification is case-insensitive and exclusive", () => {
-  assert.equal(classifyWorkout({ sport_name: "Yoga" }), "recovery");
-  assert.equal(classifyWorkout({ sport_name: "Running" }), "strain");
+test("classification follows WHOOP's recovery list, whatever the spelling", () => {
+  for (const name of ["Meditation", "ice bath", "ice_bath", "Ice-Bath", "Air Compression (Normatec)", "air-compression-normatec", "Other - Recovery", "QiGong", "restorative yoga"]) {
+    assert.equal(classifyWorkout({ sport_name: name }), "recovery", name);
+  }
+  // Strain in WHOOP even though the names look restful.
+  for (const name of ["Hot Yoga", "Sculpt Yoga", "Pilates", "Walking", "activity", "Other", "Running"]) {
+    assert.equal(classifyWorkout({ sport_name: name }), "strain", name);
+  }
   assert.equal(classifyWorkout({}), "strain");
 });
 
@@ -118,7 +123,7 @@ test("4-week average: window edges, kinds, invalid workouts, rounding", () => {
     workout(local(2026, 10, 12, 0, 0), 60), // exactly at window start: in
     workout(local(2026, 11, 9, 0, 0), 600), // exactly at current Monday: out
     workout(local(2026, 10, 11, 23, 0), 600), // before the window: out
-    workout(local(2026, 10, 30, 8), 30, "Yoga"), // recovery only
+    workout(local(2026, 10, 30, 8), 30, "Meditation"), // recovery only
     { sport_name: "running", start: local(2026, 10, 25).toISOString(), end: null },
     { sport_name: "running", start: local(2026, 10, 25, 9).toISOString(), end: local(2026, 10, 25, 8).toISOString() },
     workout(local(2026, 11, 2, 6), 298), // across the DST change

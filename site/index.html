@@ -75,15 +75,28 @@
     <h1 class="page-heading" tabindex="-1" data-plan-name></h1>
     <h2 class="details-section-title">Metrics <span id="metrics-count" class="count"></span></h2>
     <div id="metrics" class="metrics"></div>
-    <h2 class="details-section-title">Activities <span class="count">(0)</span></h2>
-    <section class="card activities-select">
-      <h3 class="select-label">SELECT YOUR ACTIVITIES</h3>
-      <!-- Opens the Activity Goal page once it exists (next slice). -->
-      <button type="button" class="add-button" aria-disabled="true">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14"/></svg>
-        ADD ACTIVITIES
+    <h2 class="details-section-title">Activities <span id="activities-count" class="count">(0)</span></h2>
+    <div id="details-activities"></div>
+    <div class="sticky-action">
+      <p id="start-error" class="action-error" role="alert"></p>
+      <button type="button" id="start-plan" class="pill-button" disabled>START PLAN</button>
+    </div>
+  </main>
+
+  <main id="view-activity-goal" class="page" hidden>
+    <header class="page-header">
+      <button type="button" class="back-button" data-back aria-label="Back">
+        <svg viewBox="0 0 14 24" aria-hidden="true"><path d="M12 2 2 12l10 10"/></svg>
       </button>
-    </section>
+      <span class="page-title">ACTIVITY GOAL</span>
+    </header>
+    <h1 class="page-heading" tabindex="-1">Set Your Weekly Activities</h1>
+    <p class="page-intro">Add activities to your plan that will help support your goals.</p>
+    <h2 class="group-label">GENERIC ACTIVITY</h2>
+    <div id="activity-rows" class="activity-rows"></div>
+    <div class="sticky-action">
+      <button type="button" id="save-activities" class="pill-button">SAVE ACTIVITIES</button>
+    </div>
   </main>
 </body>
 </html>

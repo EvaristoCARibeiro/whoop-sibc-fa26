@@ -6,12 +6,14 @@ const ROUTES = {
   "#/": "home",
   "#/plans": "plans",
   "#/plans/custom": "plan-details",
+  "#/plans/custom/activities": "activity-goal",
   "#/plan": "plan-progress",
 };
 
 const PARENTS = {
   plans: "#/",
   "plan-details": "#/plans",
+  "activity-goal": "#/plans/custom",
   "plan-progress": "#/",
 };
 

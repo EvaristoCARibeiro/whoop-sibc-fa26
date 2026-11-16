@@ -3,9 +3,11 @@ import { createAuth, SignedOutError } from "./auth.js";
 import { createApi } from "./api.js";
 import { buildViewModel } from "./today.js";
 import { createRing, renderActivities, renderLoadingRows } from "./render.js";
-import { PLAN_NAME } from "./constants.js";
+import { PLAN_NAME, METRICS } from "./constants.js";
 import { parseRoute, updateStack, backAction } from "./route.js";
-import { readPlan } from "./plan-store.js";
+import { readPlan, writePlan } from "./plan-store.js";
+import { createWorkingCopy, canSaveWorkingCopy, activitiesFromWorkingCopy, buildActivitiesViewModel, buildSavedPlan } from "./activity-goal.js";
+import { renderActivityGoal, renderActivitiesSection } from "./activity-render.js";
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
@@ -26,7 +28,7 @@ $("rings").append(rings.sleep.root, rings.recovery.root, rings.strain.root);
 for (const node of document.querySelectorAll("[data-app-name]")) node.textContent = CONFIG.appName;
 for (const node of document.querySelectorAll("[data-plan-name]")) node.textContent = PLAN_NAME;
 
-const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details" };
+const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal" };
 // Preview of plan mode with sample data; nothing is saved.
 const SAMPLE_MODE = new URLSearchParams(location.search).get("plan") === "sample";
 
@@ -38,6 +40,11 @@ let userId = null;
 let currentRoute = null;
 let homeScroll = 0;
 let navStack = [normalizeHash(location.hash)];
+// The plan being built. In memory only until START PLAN; a reload starts over.
+const draft = { metrics: METRICS, activities: [] };
+// The Activity Goal page edits a copy; back discards it, SAVE ACTIVITIES writes it to the draft.
+let work = null;
+const confirmState = { open: null };
 
 function normalizeHash(hash) {
   return hash && hash !== "#" ? hash : "#/";
@@ -78,6 +85,24 @@ async function loadMetrics() {
   }
 }
 
+function renderDetailsActivities() {
+  const vm = buildActivitiesViewModel(draft.activities);
+  renderActivitiesSection($("details-activities"), $("activities-count"), vm);
+  $("start-plan").disabled = !vm.canStart;
+  $("start-error").textContent = "";
+}
+
+function renderWork() {
+  renderActivityGoal($("activity-rows"), work, { onChange: renderWork, confirmState });
+  $("save-activities").disabled = !canSaveWorkingCopy(work);
+}
+
+function goBack() {
+  const action = backAction(navStack, currentRoute);
+  if (action === "history") history.back();
+  else replaceTo(action);
+}
+
 function replaceTo(hash) {
   navStack = [hash];
   location.replace(hash);
@@ -105,7 +130,15 @@ function showRoute() {
   }
   scrollTo(0, 0);
   $(viewId).querySelector("h1").focus({ preventScroll: true });
-  if (route === "plan-details") loadMetrics();
+  if (route === "plan-details") {
+    renderDetailsActivities();
+    loadMetrics();
+  }
+  if (route === "activity-goal") {
+    work = createWorkingCopy(draft.activities);
+    confirmState.open = null;
+    renderWork();
+  }
 }
 
 function render(vm) {
@@ -166,12 +199,24 @@ async function boot() {
 $("signin-button").addEventListener("click", () => location.assign(auth.signInUrl()));
 
 for (const button of document.querySelectorAll("[data-back]")) {
-  button.addEventListener("click", () => {
-    const action = backAction(navStack, currentRoute);
-    if (action === "history") history.back();
-    else replaceTo(action);
-  });
+  button.addEventListener("click", goBack);
 }
+
+$("save-activities").addEventListener("click", () => {
+  if (!work || !canSaveWorkingCopy(work)) return;
+  draft.activities = activitiesFromWorkingCopy(work);
+  goBack();
+});
+
+$("start-plan").addEventListener("click", () => {
+  if (!writePlan(localStorage, userId, buildSavedPlan(draft.activities, new Date()))) {
+    $("start-error").textContent = "Couldn't save your plan on this device. Try again.";
+    return;
+  }
+  draft.activities = [];
+  // Plan Progress arrives in the next slice; until then the saved plan shows on Home.
+  replaceTo("#/");
+});
 
 addEventListener("hashchange", () => {
   navStack = updateStack(navStack, normalizeHash(location.hash));

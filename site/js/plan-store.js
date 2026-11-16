@@ -1,5 +1,5 @@
-// Reads the saved plan from this device. Keyed by WHOOP user id so two people on one browser
-// never see each other's plan. Any failure reads as "no plan". (Writing arrives with START PLAN.)
+// Reads and writes the saved plan on this device. Keyed by WHOOP user id so two people on one
+// browser never see each other's plan. Any read failure means "no plan".
 
 export function planKey(userId) {
   return `pulse.plan.${userId}`;
@@ -9,6 +9,17 @@ export function isValidPlan(plan) {
   return Boolean(
     plan && typeof plan === "object" && plan.version === 1 && Array.isArray(plan.activities) && plan.activities.length > 0,
   );
+}
+
+// Returns true when written. Never throws: a missing user id or blocked storage returns false.
+export function writePlan(storage, userId, plan) {
+  if (userId === undefined || userId === null || !isValidPlan(plan)) return false;
+  try {
+    storage.setItem(planKey(userId), JSON.stringify(plan));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function readPlan(storage, userId) {
