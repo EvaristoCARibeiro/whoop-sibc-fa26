@@ -160,3 +160,22 @@ export function buildSavedPlan(activities, now) {
     activities: activitiesFromWorkingCopy(createWorkingCopy(activities)),
   };
 }
+
+// --- a running plan (spec 13.18)
+
+// The draft's activities for a saved plan (a deep copy), or none.
+export function draftActivities(savedPlan) {
+  return savedPlan ? activitiesFromWorkingCopy(createWorkingCopy(savedPlan.activities)) : [];
+}
+
+// Same enabled types, time blocks (order ignored), minimum and maximum.
+export function sameActivities(a, b) {
+  const norm = (list) => JSON.stringify(activitiesFromWorkingCopy(createWorkingCopy(list)));
+  return norm(a) === norm(b);
+}
+
+// Bottom buttons on Plan Details.
+export function detailsActions(draftList, savedPlan) {
+  if (!savedPlan) return { running: false, canStart: draftList.length > 0 };
+  return { running: true, canSave: draftList.length > 0 && !sameActivities(draftList, savedPlan.activities) };
+}

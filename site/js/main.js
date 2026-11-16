@@ -6,8 +6,8 @@ import { plannedEntries, mergePlannedRows, mergeWorkouts } from "./planned-rows.
 import { createRing, renderActivities, renderLoadingRows } from "./render.js";
 import { PLAN_NAME, METRICS } from "./constants.js";
 import { parseRoute, updateStack, backAction } from "./route.js";
-import { readPlan, writePlan } from "./plan-store.js";
-import { createWorkingCopy, canSaveWorkingCopy, activitiesFromWorkingCopy, buildActivitiesViewModel, buildSavedPlan } from "./activity-goal.js";
+import { readPlan, writePlan, removePlan } from "./plan-store.js";
+import { draftActivities, detailsActions, createWorkingCopy, canSaveWorkingCopy, activitiesFromWorkingCopy, buildActivitiesViewModel, buildSavedPlan } from "./activity-goal.js";
 import { renderActivityGoal, renderActivitiesSection } from "./activity-render.js";
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
@@ -135,10 +135,20 @@ async function loadMetrics() {
   }
 }
 
+// The draft mirrors the saved plan whenever one is running (on boot, after save, after end).
+function resetDraft() {
+  draft.activities = draftActivities(readPlan(localStorage, userId));
+}
+
 function renderDetailsActivities() {
   const vm = buildActivitiesViewModel(draft.activities);
   renderActivitiesSection($("details-activities"), $("activities-count"), vm);
-  $("start-plan").disabled = !vm.canStart;
+  const actions = detailsActions(draft.activities, readPlan(localStorage, userId));
+  $("current-plan-label").hidden = !actions.running;
+  $("start-plan").hidden = actions.running;
+  $("running-actions").hidden = !actions.running;
+  $("start-plan").disabled = !actions.canStart;
+  $("save-plan").disabled = !actions.canSave;
   $("start-error").textContent = "";
 }
 
@@ -148,6 +158,8 @@ function renderWork() {
 }
 
 function goBack() {
+  // Leaving Plan Details drops unsaved edits (Activity Goal -> Plan Details keeps them).
+  if (currentRoute === "plan-details") resetDraft();
   const action = backAction(navStack, currentRoute);
   if (action === "history") history.back();
   else replaceTo(action);
@@ -240,7 +252,17 @@ async function load() {
   const todayWorkouts = api.workoutsBetween(startOfDay(new Date())).catch(() => null);
   try {
     const data = await api.loadToday();
+    const firstId = userId === null;
     userId = data.profile?.user_id ?? null;
+    if (firstId) {
+      resetDraft();
+      // A page opened directly was drawn before the saved plan could be read; redraw it.
+      if (currentRoute === "plan-details") renderDetailsActivities();
+      if (currentRoute === "activity-goal") {
+        work = createWorkingCopy(draft.activities);
+        renderWork();
+      }
+    }
     if (currentRoute !== parseRoute(location.hash)) showRoute();
     const vm = buildViewModel(data);
     render({ ...vm, activities: homeRows(data, vm, null) });
@@ -294,7 +316,8 @@ $("save-activities").addEventListener("click", () => {
   goBack();
 });
 
-$("start-plan").addEventListener("click", () => {
+// START PLAN and SAVE PLAN: write the plan, keep this week's past suggestions, replace later ones.
+function savePlan() {
   if (!writePlan(localStorage, userId, buildSavedPlan(draft.activities, new Date()))) {
     $("start-error").textContent = "Couldn't save your plan on this device. Try again.";
     return;
@@ -302,8 +325,46 @@ $("start-plan").addEventListener("click", () => {
   const plan = readPlan(localStorage, userId);
   const now = new Date();
   writeSchedule(localStorage, userId, ensureSchedule(readSchedule(localStorage, userId), plan, now, { restart: true }).schedule);
-  draft.activities = [];
+  resetDraft();
   replaceTo("#/plan");
+}
+$("start-plan").addEventListener("click", savePlan);
+$("save-plan").addEventListener("click", savePlan);
+
+// END PLAN, behind a confirm dialog.
+let dialogReturn = null;
+function closeEndDialog() {
+  $("end-dialog").hidden = true;
+  dialogReturn?.focus();
+}
+$("end-plan").addEventListener("click", () => {
+  dialogReturn = document.activeElement;
+  $("end-dialog").hidden = false;
+  $("end-cancel").focus();
+});
+$("end-cancel").addEventListener("click", closeEndDialog);
+$("end-dialog").addEventListener("click", (event) => {
+  if (event.target === $("end-dialog")) closeEndDialog();
+});
+$("end-dialog").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeEndDialog();
+  if (event.key === "Tab") {
+    // Keep focus inside the two buttons.
+    const first = $("end-confirm");
+    const last = $("end-cancel");
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+});
+$("end-confirm").addEventListener("click", () => {
+  $("end-dialog").hidden = true;
+  if (!removePlan(localStorage, userId)) {
+    $("start-error").textContent = "Couldn't end your plan on this device. Try again.";
+    return;
+  }
+  resetDraft();
+  api.clearCache();
+  replaceTo("#/");
 });
 
 addEventListener("hashchange", () => {

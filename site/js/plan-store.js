@@ -31,3 +31,15 @@ export function readPlan(storage, userId) {
     return null;
   }
 }
+
+// END PLAN: removes the plan and this week's suggestions. Returns false if storage throws.
+export function removePlan(storage, userId) {
+  if (userId === undefined || userId === null) return false;
+  try {
+    storage.removeItem(planKey(userId));
+    storage.removeItem(`pulse.schedule.${userId}`);
+    return true;
+  } catch {
+    return false;
+  }
+}

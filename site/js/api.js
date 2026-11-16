@@ -44,6 +44,12 @@ export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), no
   let cycleCache = null;
 
   return {
+    // END PLAN: forget cached workouts so nothing from the old plan's week lingers.
+    clearCache() {
+      workoutCache.clear();
+      cycleCache = null;
+    },
+
     // The most recent cycle record, used only as a sync marker (its updated_at). Cached for 5 minutes.
     latestCycle() {
       if (cycleCache && now() - cycleCache.at < WORKOUT_CACHE_MS) return cycleCache.promise;
