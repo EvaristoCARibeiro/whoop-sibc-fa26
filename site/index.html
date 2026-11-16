@@ -83,6 +83,22 @@
     </div>
   </main>
 
+  <main id="view-plan-progress" class="page" hidden>
+    <header class="page-header">
+      <button type="button" class="back-button" data-back aria-label="Back">
+        <svg viewBox="0 0 14 24" aria-hidden="true"><path d="M12 2 2 12l10 10"/></svg>
+      </button>
+      <span class="page-title">PLAN OVERVIEW</span>
+    </header>
+    <h1 class="page-heading" tabindex="-1">My Progress</h1>
+    <div id="progress-bars" class="progress-bars"></div>
+    <h2 class="details-section-title">Activity Time</h2>
+    <div id="time-cards" class="time-cards"></div>
+    <h2 class="details-section-title activities-heading">Activities</h2>
+    <p id="suggestions-error" class="suggestion-empty" hidden>Couldn't check your completed activities.</p>
+    <div id="suggestions"></div>
+  </main>
+
   <main id="view-activity-goal" class="page" hidden>
     <header class="page-header">
       <button type="button" class="back-button" data-back aria-label="Back">

@@ -28,3 +28,14 @@ export const EMPTY_PLAN_COPY = {
   body: "Set goals, track progress, and turn small actions into long-term wins.",
   cta: "EXPLORE PLANS",
 };
+
+// Every tunable value for the suggested sessions (spec 13.16.1). Weekly targets come from METRICS.
+export const SUGGESTION_CONFIG = {
+  MIN_SESSION_MINUTES: 20,
+  MAX_SESSION_MINUTES: 90,
+  ROUND_MINUTES: 5,
+  MIN_GAP_BETWEEN_TYPES_MINUTES: 15,
+  START_END_TOLERANCE: 0.4,
+  START_END_TOLERANCE_FLOOR_MINUTES: 15,
+  LENGTH_TOLERANCE: 0.2,
+};

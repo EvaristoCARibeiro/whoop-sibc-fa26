@@ -34,6 +34,8 @@ export function updateStack(stack, hash) {
 }
 
 // "history" when the previous screen was reached inside the app; otherwise the parent hash.
+// Plan Progress always goes Home: it is usually entered by saving, and history would reopen the builder.
 export function backAction(stack, route) {
+  if (route === "plan-progress") return "#/";
   return stack.length > 1 ? "history" : parentHash(route);
 }

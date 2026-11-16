@@ -47,3 +47,16 @@ export function buildMetricsViewModel(workouts, now) {
     })),
   };
 }
+
+// Whole seconds of one type's workouts that started on or after `start` and have an end after their start.
+export function sumSeconds(workouts, type, start) {
+  let seconds = 0;
+  for (const w of workouts) {
+    const s = Date.parse(w.start);
+    const e = Date.parse(w.end);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s || s < start.getTime()) continue;
+    if (classifyWorkout(w) !== type) continue;
+    seconds += Math.floor((e - s) / 1000);
+  }
+  return seconds;
+}

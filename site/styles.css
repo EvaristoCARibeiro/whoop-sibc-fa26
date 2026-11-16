@@ -483,3 +483,31 @@ a.add-button { text-decoration: none; }
 .time-input::-webkit-calendar-picker-indicator { display: none; }
 .text-button { white-space: nowrap; }
 @media (max-width: 360px) { .text-button { letter-spacing: 0.04em; font-size: 12px; } }
+
+/* Plan Progress page */
+#view-plan-progress { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.progress-bars .plan-progress:first-child { margin-top: 0; }
+.time-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.time-card { padding: 16px; border-radius: 16px; }
+.time-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.time-card-name { margin: 0; min-width: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; line-height: 1.3; }
+.time-card-values { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.time-so-far { color: var(--toggle-on); }
+.time-bar { height: 8px; margin-top: 12px; border-radius: 999px; background: var(--surface-inset); overflow: hidden; }
+.time-bar-fill { width: 0; height: 100%; border-radius: 999px; background: var(--toggle-on); transition: width 0.6s ease; }
+.time-card-message { margin: 20px 0 0; color: var(--text-2); font-size: 17px; line-height: 1.35; }
+.activities-heading { margin-top: 40px; }
+.suggestion-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.suggestion { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px 14px; border-radius: 16px; border: 1.5px dashed rgba(139, 149, 163, 0.45); }
+.suggestion.is-due { border: 2px solid var(--track); }
+.suggestion-day { display: grid; place-items: center; width: 52px; height: 46px; flex: none; border: 1px dashed rgba(139, 149, 163, 0.6); border-radius: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+.suggestion-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.suggestion-title { font-size: 16px; font-weight: 700; letter-spacing: 0.08em; }
+.suggestion-sub { color: var(--text-2); font-size: 13px; }
+.suggestion-status { flex: none; color: var(--text-2); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+.suggestion-empty { margin: 0 0 12px 4px; color: var(--text-2); font-size: 15px; }
+@media (max-width: 360px) {
+  .suggestion-title { font-size: 14px; }
+  .time-card-values { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .time-bar-fill { transition: none; } }

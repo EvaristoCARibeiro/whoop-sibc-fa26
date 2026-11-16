@@ -11,7 +11,11 @@ import { renderActivityGoal, renderActivitiesSection } from "./activity-render.j
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
-import { fourWeekWindow } from "./time.js";
+import { fourWeekWindow, weekStart } from "./time.js";
+import { readSchedule, writeSchedule, ensureSchedule } from "./schedule.js";
+import { buildProgressViewModel } from "./progress.js";
+import { renderProgress } from "./progress-render.js";
+import { sumSeconds } from "./metrics.js";
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
@@ -28,7 +32,7 @@ $("rings").append(rings.sleep.root, rings.recovery.root, rings.strain.root);
 for (const node of document.querySelectorAll("[data-app-name]")) node.textContent = CONFIG.appName;
 for (const node of document.querySelectorAll("[data-plan-name]")) node.textContent = PLAN_NAME;
 
-const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal" };
+const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal", "plan-progress": "view-plan-progress" };
 // Preview of plan mode with sample data; nothing is saved.
 const SAMPLE_MODE = new URLSearchParams(location.search).get("plan") === "sample";
 
@@ -63,9 +67,46 @@ function hasSavedPlan() {
   return Boolean(readPlan(localStorage, userId));
 }
 
-function renderHomePlan() {
-  const vm = buildPlanCardViewModel({ sample: SAMPLE_MODE, savedPlan: readPlan(localStorage, userId), now: new Date() });
-  renderPlanCard($("plan-card"), $("plan-badge"), vm);
+// This week's workouts, through the shared loader and its 5-minute cache. null on failure.
+async function loadWeekWorkouts(now) {
+  try {
+    return await api.workoutsBetween(weekStart(now));
+  } catch (error) {
+    if (error instanceof SignedOutError) showSignIn();
+    return null;
+  }
+}
+
+let homeRequest = 0;
+async function renderHomePlan() {
+  const request = ++homeRequest;
+  const now = new Date();
+  const savedPlan = readPlan(localStorage, userId);
+  const draw = (weekMinutes) =>
+    renderPlanCard($("plan-card"), $("plan-badge"), buildPlanCardViewModel({ sample: SAMPLE_MODE, savedPlan, now, weekMinutes }));
+  draw(null);
+  if (SAMPLE_MODE || !savedPlan) return;
+  const workouts = await loadWeekWorkouts(now);
+  // Redraw only if Home is still showing and the card is collapsed, so a tap is never undone.
+  const expanded = $("plan-card").querySelector('[aria-expanded="true"]');
+  if (!workouts || request !== homeRequest || currentRoute !== "home" || expanded) return;
+  const ws = weekStart(now);
+  draw({ strain: sumSeconds(workouts, "strain", ws) / 60, recovery: sumSeconds(workouts, "recovery", ws) / 60 });
+}
+
+let progressRequest = 0;
+async function showProgress() {
+  const request = ++progressRequest;
+  const now = new Date();
+  const plan = readPlan(localStorage, userId);
+  const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
+  if (changed) writeSchedule(localStorage, userId, schedule);
+  $("suggestions-error").hidden = true;
+  renderProgress(buildProgressViewModel({ plan, schedule, workouts: null, now }));
+  const workouts = await loadWeekWorkouts(now);
+  if (request !== progressRequest || currentRoute !== "plan-progress") return;
+  $("suggestions-error").hidden = workouts !== null;
+  if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now }));
 }
 
 let metricsRequest = 0;
@@ -111,8 +152,9 @@ function replaceTo(hash) {
 function showRoute() {
   if (!signedIn) return;
   const route = parseRoute(location.hash);
-  // The Plan Progress page arrives in a later step; with no saved plan it always goes Home.
   if (route === "plan-progress") {
+    // The saved plan is keyed by user id, which arrives with the profile; decide once it is known.
+    if (userId === null) return;
     if (!hasSavedPlan()) return replaceTo("#/");
   }
   if (route === currentRoute) return;
@@ -134,6 +176,7 @@ function showRoute() {
     renderDetailsActivities();
     loadMetrics();
   }
+  if (route === "plan-progress") showProgress();
   if (route === "activity-goal") {
     work = createWorkingCopy(draft.activities);
     confirmState.open = null;
@@ -161,12 +204,14 @@ async function load() {
   try {
     const data = await api.loadToday();
     userId = data.profile?.user_id ?? null;
+    if (currentRoute !== parseRoute(location.hash)) showRoute();
     render(buildViewModel(data));
     if (currentRoute === "home") renderHomePlan();
     hasRendered = true;
     $("notice").hidden = true;
   } catch (error) {
     if (error instanceof SignedOutError) return showSignIn();
+    if (currentRoute === null) replaceTo("#/");
     if (!hasRendered) $("activities").replaceChildren();
     $("notice").hidden = false;
   } finally {
@@ -213,9 +258,11 @@ $("start-plan").addEventListener("click", () => {
     $("start-error").textContent = "Couldn't save your plan on this device. Try again.";
     return;
   }
+  const plan = readPlan(localStorage, userId);
+  const now = new Date();
+  writeSchedule(localStorage, userId, ensureSchedule(readSchedule(localStorage, userId), plan, now, { restart: true }).schedule);
   draft.activities = [];
-  // Plan Progress arrives in the next slice; until then the saved plan shows on Home.
-  replaceTo("#/");
+  replaceTo("#/plan");
 });
 
 addEventListener("hashchange", () => {

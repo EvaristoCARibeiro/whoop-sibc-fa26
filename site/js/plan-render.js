@@ -79,7 +79,7 @@ function renderEmpty(container) {
   container.replaceChildren(link);
 }
 
-function progressBlock(block, label) {
+export function progressBlock(block, label) {
   const root = el("span", "plan-progress");
   const number = el("span", "plan-progress-number");
   const value = el("span", "plan-progress-value", block.display);

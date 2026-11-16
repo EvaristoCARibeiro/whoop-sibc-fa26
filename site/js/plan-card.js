@@ -40,24 +40,25 @@ export function weeklyPercent(goals) {
   return (scored.reduce((sum, g) => sum + g.progress, 0) / scored.length) * 100;
 }
 
-function activityGoal(activity) {
+function activityGoal(activity, weekMinutes) {
   const metric = METRICS.find((m) => m.type === activity.type);
   const name = activity.type === "recovery" ? "Any Recovery Activity Time" : "Any Strain Activity Time";
-  // Real weekly totals arrive with the Plan Progress page; until then the value is unknown.
-  return { id: `${activity.type}-time`, label: name, kind: "cumulative", value: null, target: metric?.targetMinutes ?? 0 };
+  // Minutes so far this week; null while loading or after a failure.
+  const value = weekMinutes ? weekMinutes[activity.type] ?? null : null;
+  return { id: `${activity.type}-time`, label: name, kind: "cumulative", value, target: metric?.targetMinutes ?? 0 };
 }
 
-export function buildPlanCardViewModel({ sample = false, savedPlan = null, now }) {
+export function buildPlanCardViewModel({ sample = false, savedPlan = null, now, weekMinutes = null }) {
   if (!sample && !savedPlan) return { mode: "empty" };
   const rawGoals = sample
     ? SAMPLE_GOALS
-    : [...savedPlan.activities].sort((a, b) => (a.type === "strain" ? -1 : 1) - (b.type === "strain" ? -1 : 1)).map(activityGoal);
+    : [...savedPlan.activities].sort((a, b) => (a.type === "strain" ? -1 : 1) - (b.type === "strain" ? -1 : 1)).map((a) => activityGoal(a, weekMinutes));
   const goals = rawGoals.map(goalViewModel);
   return {
     mode: "plan",
     name: PLAN_NAME,
     daysLeft: daysLeftLabel(daysLeftInWeek(now)),
-    weekly: percentBlock(sample ? weeklyPercent(goals) : null),
+    weekly: percentBlock(sample || weekMinutes ? weeklyPercent(goals) : null),
     daily: percentBlock(sample ? SAMPLE_DAILY_PERCENT : null),
     goals,
   };
