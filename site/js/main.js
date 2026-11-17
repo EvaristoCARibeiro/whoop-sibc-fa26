@@ -5,7 +5,7 @@ import { buildViewModel, activityEntries } from "./today.js";
 import { plannedEntries, mergePlannedRows, mergeWorkouts } from "./planned-rows.js";
 import { createRing, renderActivities, renderLoadingRows } from "./render.js";
 import { PLAN_NAME, METRICS } from "./constants.js";
-import { parseRoute, updateStack, backAction } from "./route.js";
+import { parseRoute, parseDayParam, updateStack, backAction } from "./route.js";
 import { readPlan, writePlan, removePlan } from "./plan-store.js";
 import { draftActivities, detailsActions, createWorkingCopy, canSaveWorkingCopy, activitiesFromWorkingCopy, buildActivitiesViewModel, buildSavedPlan } from "./activity-goal.js";
 import { renderActivityGoal, renderActivitiesSection } from "./activity-render.js";
@@ -14,9 +14,10 @@ import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
 import { fourWeekWindow, weekStart, dateKey, startOfDay, weekdayIndex } from "./time.js";
 import { readSchedule, writeSchedule, ensureSchedule } from "./schedule.js";
-import { buildProgressViewModel } from "./progress.js";
+import { buildProgressViewModel, buildDayViewModel } from "./progress.js";
+import { weekDates } from "./week-view.js";
 import { deriveStatuses, dailyPercent, lastSyncAt } from "./status.js";
-import { renderProgress } from "./progress-render.js";
+import { renderProgress, renderDaily } from "./progress-render.js";
 import { sumSeconds } from "./metrics.js";
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
@@ -34,7 +35,7 @@ $("rings").append(rings.sleep.root, rings.recovery.root, rings.strain.root);
 for (const node of document.querySelectorAll("[data-app-name]")) node.textContent = CONFIG.appName;
 for (const node of document.querySelectorAll("[data-plan-name]")) node.textContent = PLAN_NAME;
 
-const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal", "plan-progress": "view-plan-progress" };
+const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal", "plan-progress": "view-plan-progress", daily: "view-daily" };
 // Preview of plan mode with sample data; nothing is saved.
 const SAMPLE_MODE = new URLSearchParams(location.search).get("plan") === "sample";
 
@@ -110,11 +111,13 @@ async function showProgress() {
   const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
   if (changed) writeSchedule(localStorage, userId, schedule);
   $("suggestions-error").hidden = true;
+  $("summary-error").hidden = true;
   renderProgress(buildProgressViewModel({ plan, schedule, workouts: null, now }));
   // The sync marker is optional: if it fails, nothing turns MISSED (due items wait as AWAITING SYNC).
   const [workouts, cycle] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null)]);
   if (request !== progressRequest || currentRoute !== "plan-progress") return;
   $("suggestions-error").hidden = workouts !== null;
+  $("summary-error").hidden = workouts !== null;
   if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts) }));
 }
 
@@ -170,6 +173,35 @@ function replaceTo(hash) {
   location.replace(hash);
 }
 
+// The Daily Report. Day changes replace the hash (no history pile-up) and never refetch:
+// the week's workouts come from the shared 5-minute cache.
+let dailyRequest = 0;
+async function showDaily() {
+  const request = ++dailyRequest;
+  const now = new Date();
+  const plan = readPlan(localStorage, userId);
+  $("daily-noplan").hidden = Boolean(plan);
+  $("daily-content").hidden = !plan;
+  if (!plan) {
+    $("daily-date").textContent = "";
+    return;
+  }
+  const dayKey = parseDayParam(location.hash, dateKey(now), weekDates(weekStart(now)));
+  const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
+  if (changed) writeSchedule(localStorage, userId, schedule);
+  const select = (key) => {
+    const hash = `#/daily?day=${key}`;
+    navStack[navStack.length - 1] = hash;
+    location.replace(hash);
+  };
+  $("daily-error").hidden = true;
+  renderDaily(buildDayViewModel({ plan, schedule, workouts: null, now, dayKey }), select);
+  const [workouts, cycle] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null)]);
+  if (request !== dailyRequest || currentRoute !== "daily") return;
+  $("daily-error").hidden = workouts !== null;
+  if (workouts) renderDaily(buildDayViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts), dayKey }), select);
+}
+
 function showRoute() {
   if (!signedIn) return;
   const route = parseRoute(location.hash);
@@ -178,7 +210,11 @@ function showRoute() {
     if (userId === null) return;
     if (!hasSavedPlan()) return replaceTo("#/");
   }
-  if (route === currentRoute) return;
+  if (route === currentRoute) {
+    // Picking another day on the Daily Report changes only the query.
+    if (route === "daily") showDaily();
+    return;
+  }
   if (currentRoute === "home") homeScroll = scrollY;
   currentRoute = route;
 
@@ -198,6 +234,7 @@ function showRoute() {
     loadMetrics();
   }
   if (route === "plan-progress") showProgress();
+  if (route === "daily" && userId !== null) showDaily();
   if (route === "activity-goal") {
     work = createWorkingCopy(draft.activities);
     confirmState.open = null;
@@ -258,6 +295,7 @@ async function load() {
       resetDraft();
       // A page opened directly was drawn before the saved plan could be read; redraw it.
       if (currentRoute === "plan-details") renderDetailsActivities();
+      if (currentRoute === "daily") showDaily();
       if (currentRoute === "activity-goal") {
         work = createWorkingCopy(draft.activities);
         renderWork();

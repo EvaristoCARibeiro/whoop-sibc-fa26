@@ -12,8 +12,8 @@
   <title>Pulse</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=6">
-  <script type="module" src="./js/main.js?v=6"></script>
+  <link rel="stylesheet" href="./styles.css?v=7">
+  <script type="module" src="./js/main.js?v=7"></script>
 </head>
 <body>
   <main id="signin" class="signin" hidden>
@@ -57,7 +57,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
           BEHAVIOR INSIGHTS
         </button>
-        <!-- DAILY REPORT (#/daily) is added with the Daily Report page. -->
+        <a class="journal-button" href="#/daily">DAILY REPORT</a>
       </div>
     </section>
     <div class="plan-title-row">
@@ -118,11 +118,44 @@
     </a>
     <h1 class="page-heading" tabindex="-1">My Progress</h1>
     <div id="progress-bars" class="progress-bars"></div>
+    <p id="week-range" class="week-range"></p>
+    <nav id="week-strip" class="week-strip" aria-label="This week"></nav>
+    <h2 class="details-section-title">Summary</h2>
+    <p id="summary-error" class="suggestion-empty" hidden>Couldn&#39;t check your completed activities.</p>
+    <div id="summary-tiles" class="summary-tiles"></div>
     <h2 class="details-section-title">Activity Time</h2>
     <div id="time-cards" class="time-cards"></div>
     <h2 class="details-section-title activities-heading">Activities</h2>
     <p id="suggestions-error" class="suggestion-empty" hidden>Couldn't check your completed activities.</p>
     <div id="suggestions"></div>
+  </main>
+
+  <main id="view-daily" class="page" hidden>
+    <header class="page-header">
+      <button type="button" class="back-button" data-back aria-label="Back">
+        <svg viewBox="0 0 14 24" aria-hidden="true"><path d="M12 2 2 12l10 10"/></svg>
+      </button>
+      <span class="page-title">DAILY REPORT</span>
+    </header>
+    <h1 class="page-heading daily-heading" tabindex="-1">Daily Report</h1>
+    <p id="daily-date" class="daily-date"></p>
+    <section id="daily-noplan" class="card daily-noplan" hidden>
+      <p class="daily-noplan-title">No plan yet.</p>
+      <p class="daily-noplan-body">Start a plan to see your daily report.</p>
+      <a class="plan-cta" href="#/plans">EXPLORE PLANS</a>
+    </section>
+    <div id="daily-content">
+      <nav id="daily-strip" class="week-strip" aria-label="Choose a day"></nav>
+      <section class="card daily-summary">
+        <div id="daily-percent"></div>
+        <p id="daily-verdict" class="daily-verdict"></p>
+        <p id="daily-counts" class="daily-counts"></p>
+      </section>
+      <h2 class="details-section-title">Activities</h2>
+      <p id="daily-error" class="suggestion-empty" hidden>Couldn&#39;t check your completed activities.</p>
+      <div id="daily-activities"></div>
+      <a class="plan-view-button daily-weekly-link" href="#/plan">VIEW WEEKLY PROGRESS</a>
+    </div>
   </main>
 
   <main id="view-activity-goal" class="page" hidden>

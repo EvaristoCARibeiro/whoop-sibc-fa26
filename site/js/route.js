@@ -8,6 +8,7 @@ const ROUTES = {
   "#/plans/custom": "plan-details",
   "#/plans/custom/activities": "activity-goal",
   "#/plan": "plan-progress",
+  "#/daily": "daily",
 };
 
 const PARENTS = {
@@ -15,10 +16,22 @@ const PARENTS = {
   "plan-details": "#/plans",
   "activity-goal": "#/plans/custom",
   "plan-progress": "#/",
+  daily: "#/",
 };
 
 export function parseRoute(hash) {
-  return ROUTES[hash ?? ""] ?? "home";
+  const path = (hash ?? "").split("?")[0];
+  // Only the daily report takes a query (?day=YYYY-MM-DD).
+  if (path !== hash && path !== "#/daily") return "home";
+  return ROUTES[path] ?? "home";
+}
+
+// The ?day= date if it is a real date inside the current week (Monday to Sunday), else today.
+// weekDates: the seven YYYY-MM-DD keys of this week. Returns a YYYY-MM-DD key.
+export function parseDayParam(hash, todayKey, weekDates) {
+  const query = (hash ?? "").split("?")[1] ?? "";
+  const day = new URLSearchParams(query).get("day");
+  return day && weekDates.includes(day) ? day : todayKey;
 }
 
 export function parentHash(route) {

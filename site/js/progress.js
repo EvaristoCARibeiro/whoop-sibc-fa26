@@ -6,7 +6,8 @@ import { targetMinutes } from "./ideal-week.js";
 import { itemEnd } from "./schedule.js";
 import { percentBlock } from "./plan-card.js";
 import { deriveStatuses, dailyPercent } from "./status.js";
-import { weekdayIndex } from "./time.js";
+import { weekdayIndex, addDays, dateKey } from "./time.js";
+import { weekStrip, weekRangeLabel, summaryTiles, pace, storedEntries, dayEntries, dayPercent, dayVerdict, shortDate } from "./week-view.js";
 
 const DASH = "—";
 const DAY_ABBR = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -105,17 +106,49 @@ export function entryCard(entry, ws) {
 export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt = null }) {
   const ws = weekStart(now);
   const types = TYPES.filter((t) => plan.activities.some((a) => a.type === t));
-  const cards = types.map((type) => activityTimeCard(type, workouts ? sumSeconds(workouts, type, ws) : null));
-  const weekly = workouts ? (cards.reduce((sum, c) => sum + c.progress, 0) / cards.length) * 100 : null;
   const items = [...(schedule?.items ?? [])].sort((a, b) => a.day - b.day || a.startMin - b.startMin);
-  if (!workouts) {
-    return { weekly: percentBlock(null), daily: percentBlock(null), cards, activities: items.map((item) => suggestionCard(item, ws, now)) };
-  }
-  const entries = deriveStatuses(items, workouts, now, syncAt, { types, ws });
+  const entries = workouts ? deriveStatuses(items, workouts, now, syncAt, { types, ws }) : null;
+  const cards = types.map((type) => {
+    const seconds = workouts ? sumSeconds(workouts, type, ws) : null;
+    const card = activityTimeCard(type, seconds);
+    if (entries) {
+      const minSessions = plan.activities.find((a) => a.type === type)?.minSessions ?? 1;
+      card.pace = pace({ type, doneMin: Math.floor(seconds / 60), entries, items, minSessions });
+    }
+    return card;
+  });
+  const weekly = workouts ? (cards.reduce((sum, c) => sum + c.progress, 0) / cards.length) * 100 : null;
   return {
     weekly: percentBlock(weekly),
-    daily: percentBlock(dailyPercent(entries, now, ws)),
+    daily: percentBlock(entries ? dailyPercent(entries, now, ws) : null),
+    range: weekRangeLabel(ws),
+    strip: weekStrip(entries ?? storedEntries(items), now, ws),
+    tiles: summaryTiles(entries, items),
     cards,
-    activities: entries.map((e) => entryCard(e, ws)),
+    activities: entries ? entries.map((e) => entryCard(e, ws)) : items.map((item) => suggestionCard(item, ws, now)),
+  };
+}
+
+// The Daily Report for one day of this week (dayKey YYYY-MM-DD).
+export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null, dayKey }) {
+  const ws = weekStart(now);
+  const day = [0, 1, 2, 3, 4, 5, 6].find((d) => dateKey(addDays(ws, d)) === dayKey) ?? weekdayIndex(now);
+  const today = weekdayIndex(now);
+  const date = addDays(ws, day);
+  const types = TYPES.filter((t) => plan.activities.some((a) => a.type === t));
+  const items = [...(schedule?.items ?? [])].sort((a, b) => a.day - b.day || a.startMin - b.startMin);
+  const all = workouts ? deriveStatuses(items, workouts, now, syncAt, { types, ws }) : null;
+  const strip = weekStrip(all ?? storedEntries(items), now, ws).map((d) => ({ ...d, selected: d.day === day }));
+  const mine = all ? dayEntries(all, day) : null;
+  const summary = mine ? dayVerdict(mine, day, today) : null;
+  return {
+    dateLine: `${day === today ? "TODAY · " : ""}${shortDate(date)}`,
+    strip,
+    percent: percentBlock(mine ? dayPercent(mine) : null),
+    verdict: summary?.verdict ?? null,
+    counts: summary ? summary.counts : DASH,
+    activities: mine
+      ? mine.map((e) => entryCard(e, ws))
+      : items.filter((i) => i.day === day).map((item) => suggestionCard(item, ws, now)),
   };
 }

@@ -42,6 +42,13 @@ function timeCard(card) {
   requestAnimationFrame(() => { fill.style.width = `${card.progress * 100}%`; });
   root.append(head, values, bar);
   if (card.message) root.append(el("p", "time-card-message", card.message));
+  if (card.pace) {
+    const block = el("div", "pace");
+    block.append(el("span", `pace-pill is-${card.pace.tone}`, card.pace.status));
+    for (const line of card.pace.lines) block.append(el("p", "pace-line", line));
+    block.append(el("p", "pace-sentence", card.pace.sentence));
+    root.append(block);
+  }
   return root;
 }
 
@@ -55,18 +62,77 @@ function suggestion(item) {
   return li;
 }
 
+const FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function dayRing(outcome) {
+  const ring = el("span", `day-ring is-${outcome}`);
+  if (outcome === "done") {
+    const check = svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" });
+    check.append(svg("path", { d: "M3.5 8.5l3 3 6-7" }));
+    ring.append(check);
+  }
+  return ring;
+}
+
+// Week strip. With onSelect: the Daily Report's day picker; otherwise links to each day's report.
+export function renderStrip(container, strip, { onSelect } = {}) {
+  container.replaceChildren(...strip.map((d) => {
+    let node;
+    if (onSelect) {
+      node = el("button", "strip-day");
+      node.type = "button";
+      node.setAttribute("aria-pressed", String(Boolean(d.selected)));
+      node.setAttribute("aria-label", `${FULL[d.day]}, ${d.word}`);
+      node.addEventListener("click", () => onSelect(d.key));
+    } else {
+      node = el("a", "strip-day");
+      node.href = d.href;
+      node.setAttribute("aria-label", `${FULL[d.day]}, ${d.word}. Open daily report.`);
+    }
+    if (d.isToday) node.classList.add("is-today");
+    if (d.selected) node.classList.add("is-selected");
+    const abbr = el("span", "strip-abbr", d.abbr);
+    abbr.setAttribute("aria-hidden", "true");
+    const ring = dayRing(d.outcome);
+    ring.setAttribute("aria-hidden", "true");
+    node.append(abbr, ring);
+    return node;
+  }));
+}
+
+export function renderActivityList(container, activities, emptyText) {
+  if (activities.length) {
+    const ul = el("ul", "suggestion-list");
+    ul.append(...activities.map(suggestion));
+    container.replaceChildren(ul);
+  } else {
+    container.replaceChildren(el("p", "suggestion-empty", emptyText));
+  }
+}
+
+export function renderDaily(vm, onSelect) {
+  document.getElementById("daily-date").textContent = vm.dateLine;
+  renderStrip(document.getElementById("daily-strip"), vm.strip, { onSelect });
+  document.getElementById("daily-percent").replaceChildren(progressBlock(vm.percent, "OF DAILY GOALS"));
+  const verdict = document.getElementById("daily-verdict");
+  verdict.hidden = !vm.verdict;
+  verdict.textContent = vm.verdict ?? "";
+  document.getElementById("daily-counts").textContent = vm.counts;
+  renderActivityList(document.getElementById("daily-activities"), vm.activities, "Nothing planned or logged for this day.");
+}
+
 export function renderProgress(vm) {
+  document.getElementById("week-range").textContent = vm.range;
+  renderStrip(document.getElementById("week-strip"), vm.strip);
+  document.getElementById("summary-tiles").replaceChildren(...vm.tiles.map((t) => {
+    const tile = el("div", "card summary-tile");
+    tile.append(el("span", "tile-label", t.label), el("span", "tile-value", t.value), el("span", "tile-line", t.line));
+    return tile;
+  }));
   document.getElementById("progress-bars").replaceChildren(
     progressBlock(vm.weekly, "OF WEEKLY GOALS"),
     progressBlock(vm.daily, "OF DAILY GOALS"),
   );
   document.getElementById("time-cards").replaceChildren(...vm.cards.map(timeCard));
-  const list = document.getElementById("suggestions");
-  if (vm.activities.length) {
-    const ul = el("ul", "suggestion-list");
-    ul.append(...vm.activities.map(suggestion));
-    list.replaceChildren(ul);
-  } else {
-    list.replaceChildren(el("p", "suggestion-empty", "No activities planned yet this week."));
-  }
+  renderActivityList(document.getElementById("suggestions"), vm.activities, "No activities planned yet this week.");
 }
