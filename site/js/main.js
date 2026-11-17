@@ -246,7 +246,7 @@ function showRoute() {
 // todayWorkouts: workouts since local midnight, or null while loading or after a failure.
 function homeRows(data, vm, todayWorkouts) {
   const plan = readPlan(localStorage, userId);
-  if (!plan || SAMPLE_MODE) return vm.activities;
+  if (!plan || SAMPLE_MODE) return activityEntries(data, undefined, new Date()).map((e) => e.row);
   const now = new Date();
   const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
   if (changed) writeSchedule(localStorage, userId, schedule);
@@ -259,7 +259,7 @@ function homeRows(data, vm, todayWorkouts) {
     types: plan.activities.map((a) => a.type),
     ws: weekStart(now),
   });
-  return mergePlannedRows(activityEntries(data), ghosts);
+  return mergePlannedRows(activityEntries(data, undefined, new Date()), ghosts);
 }
 
 function markJournalToday() {

@@ -1,3 +1,4 @@
+import { classifyWorkout } from "./metrics.js";
 // Pure functions: WHOOP API JSON -> view model. No DOM, no network.
 const DASH = "—";
 
@@ -41,6 +42,20 @@ export function formatTime(iso, timeZone) {
     .replace(/ /g, " ");
 }
 
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const localDay = (date, timeZone) => date.toLocaleDateString("en-CA", { timeZone });
+
+// The start time, prefixed with "[Mon]" when it falls on an earlier calendar day than now.
+// Without now, no prefix (keeps older callers unchanged).
+export function startLabel(iso, now, timeZone) {
+  const time = formatTime(iso, timeZone);
+  if (!time || !now) return time;
+  const start = new Date(iso);
+  if (localDay(start, timeZone) === localDay(now, timeZone)) return time;
+  const day = start.toLocaleDateString("en-US", { weekday: "short", timeZone });
+  return `[${WEEKDAY.includes(day) ? day : WEEKDAY[start.getDay()]}] ${time}`;
+}
+
 function sleepBadge(record) {
   const stages = scoreOf(record)?.stage_summary;
   const inBed = num(stages?.total_in_bed_time_milli);
@@ -54,7 +69,7 @@ function workoutBadge(record) {
 }
 
 // Rows with their start time (ms), for merging planned ghost rows in by time.
-export function activityEntries({ cycle, sleep, sleeps, workouts }, timeZone) {
+export function activityEntries({ cycle, sleep, sleeps, workouts }, timeZone, now) {
   const cycleStart = cycle ? Date.parse(cycle.start) : NaN;
   const inCycle = (record) => Date.parse(record.start) >= cycleStart;
   const sleepRecords = [...(sleep ? [sleep] : []), ...(sleeps ?? []).filter(inCycle)];
@@ -72,7 +87,8 @@ export function activityEntries({ cycle, sleep, sleeps, workouts }, timeZone) {
         kind: workout ? "workout" : record.nap ? "nap" : "sleep",
         label: workout ? (record.sport_name || "activity").toUpperCase() : record.nap ? "NAP" : "SLEEP",
         badge: workout ? workoutBadge(record) : sleepBadge(record),
-        start: formatTime(record.start, timeZone),
+        ...(workout && classifyWorkout(record) === "recovery" ? { type: "recovery" } : {}),
+        start: startLabel(record.start, now, timeZone),
         end: formatTime(record.end, timeZone),
       },
     }));
