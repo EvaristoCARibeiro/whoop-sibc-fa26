@@ -425,10 +425,10 @@ main {
 .subcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .subcard-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
 .subcard-note { color: var(--text-2); font-size: 13px; }
-.day-pills { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 14px; }
-.day-pill { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 0; border: 2px solid transparent; border-radius: 12px; background: var(--surface-inset); color: var(--text-2); font: inherit; cursor: pointer; }
-.day-pill.has-time { color: var(--text); }
-.day-pill.is-selected { border-color: var(--link); }
+.free-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 14px; }
+.free-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 0; border: 2px solid transparent; border-radius: 12px; background: var(--surface-inset); color: var(--text-2); font: inherit; cursor: pointer; }
+.free-day.has-time { color: var(--text); }
+.free-day.is-selected { border-color: var(--link); }
 .day-letter { font-size: 14px; font-weight: 700; }
 .day-time { font-size: 11px; font-variant-numeric: tabular-nums; }
 .day-editor { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--surface-inset); }
@@ -469,7 +469,7 @@ a.add-button { text-decoration: none; }
 .activity-card-text { display: flex; flex-direction: column; gap: 4px; }
 .activity-card-name { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
 .activity-card-sessions { color: var(--text-2); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
-.switch:focus-visible, .day-pill:focus-visible, .text-button:focus-visible, .stepper-button:focus-visible,
+.switch:focus-visible, .free-day:focus-visible, .text-button:focus-visible, .stepper-button:focus-visible,
 .pill-button:focus-visible, .edit-link:focus-visible, .remove-block:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
 .activity-rows, .steppers { grid-template-columns: minmax(0, 1fr); }

@@ -96,10 +96,10 @@ function whenFree(type, entry, onChange, confirmState) {
   top.append(el("h3", "subcard-title", "WHEN ARE YOU FREE?"), el("span", "subcard-note", daysFreeLabel(entry.availability)));
   box.append(top);
 
-  const pills = el("div", "day-pills");
+  const pills = el("div", "free-days");
   DAYS.forEach((day, i) => {
     const minutes = dayMinutes(entry.availability[day]);
-    const pill = el("button", "day-pill");
+    const pill = el("button", "free-day");
     pill.type = "button";
     pill.dataset.focus = `${type}-day-${day}`;
     if (minutes > 0) pill.classList.add("has-time");

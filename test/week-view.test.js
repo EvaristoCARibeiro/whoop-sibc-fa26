@@ -43,12 +43,13 @@ test("week strip precedence and links", () => {
 test("summary tiles", () => {
   const entries = [s("DONE"), s("MISSED", "strain", 1), s("PLANNED", "strain", 4, 360, 60), s("AWAITING SYNC", "strain", 2), extra(5, 30)];
   assert.deepEqual(W.summaryTiles(entries, []).map((t) => [t.label, t.value, t.line]), [
-    ["PLANNED DONE", "1/4", "1 missed · 1 ahead · 1 awaiting sync"],
+    ["PLANNED DONE", "1/3", "1 missed · 1 ahead · 1 awaiting sync"], // the session still ahead is not counted
     ["EXTRA", "1", "0:30 outside the plan"],
     ["MISSED", "1", "0:45 of planned time"],
     ["STILL AHEAD", "1", "1:00 planned"],
   ]);
   assert.deepEqual(W.summaryTiles([], []).map((t) => t.value), ["0/0", "0", "0", "0"]);
+  assert.equal(W.summaryTiles([s("PLANNED"), s("PLANNED", "strain", 4)], [])[0].value, "0/0", "nothing due yet");
   assert.deepEqual(W.summaryTiles(null, []).map((t) => t.value), ["—", "—", "—", "—"]);
 });
 

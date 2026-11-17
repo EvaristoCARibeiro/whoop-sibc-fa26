@@ -80,7 +80,8 @@ export function summaryTiles(entries, items) {
   const extras = entries.filter((e) => e.kind === "extra");
   const sumItems = (list) => list.reduce((s, e) => s + e.item.durationMin, 0);
   return [
-    { label: "PLANNED DONE", value: `${done.length}/${sug.length}`, line: `${missed.length} missed · ${ahead.length} ahead${awaiting.length ? ` · ${awaiting.length} awaiting sync` : ""}` },
+    // Out of the sessions already due (done, missed or awaiting sync); sessions still ahead don't count yet.
+    { label: "PLANNED DONE", value: `${done.length}/${sug.length - ahead.length}`, line: `${missed.length} missed · ${ahead.length} ahead${awaiting.length ? ` · ${awaiting.length} awaiting sync` : ""}` },
     { label: "EXTRA", value: String(extras.length), line: `${formatHMM(extras.reduce((s, e) => s + extraMinutes(e), 0))} outside the plan` },
     { label: "MISSED", value: String(missed.length), line: `${formatHMM(sumItems(missed))} of planned time` },
     { label: "STILL AHEAD", value: String(ahead.length), line: `${formatHMM(sumItems(ahead))} planned` },
