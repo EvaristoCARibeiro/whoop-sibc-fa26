@@ -1,7 +1,8 @@
 // The stored weekly schedule of suggested sessions (spec 13.16.2). Created once and kept,
 // so a suggestion never moves after the fact. Pure except the storage helpers, which never throw.
 import { buildIdealWeek } from "./ideal-week.js";
-import { weekStart, dateKey, atWeekMinute } from "./time.js";
+import { weekStart, weekdayIndex, dateKey, atWeekMinute } from "./time.js";
+import { DAYS } from "./activity-goal.js";
 
 export function scheduleKey(userId) {
   return `pulse.schedule.${userId}`;
@@ -39,10 +40,27 @@ export function itemEnd(item, ws) {
   return atWeekMinute(ws, item.day, item.startMin + item.durationMin);
 }
 
-// The ideal week minus anything that would start at or before now.
+// Free time that is still ahead: earlier days are dropped and today's blocks start after now.
+// Sessions are then placed only there, so a plan started mid-week fits the rest of the week.
+export function remainingPlan(plan, now) {
+  const today = weekdayIndex(now);
+  const nowMin = now.getHours() * 60 + now.getMinutes() + 1;
+  const activities = (plan.activities ?? []).map((a) => {
+    const availability = {};
+    DAYS.forEach((day, d) => {
+      const blocks = a.availability?.[day] ?? [];
+      if (d < today) availability[day] = [];
+      else if (d > today) availability[day] = blocks;
+      else availability[day] = blocks.filter((b) => b.end > nowMin).map((b) => ({ ...b, start: Math.max(b.start, nowMin) }));
+    });
+    return { ...a, availability };
+  });
+  return { ...plan, activities };
+}
+
 export function generateItems(plan, now) {
   const ws = weekStart(now);
-  return buildIdealWeek(plan).filter((item) => itemStart(item, ws) > now);
+  return buildIdealWeek(remainingPlan(plan, now)).filter((item) => itemStart(item, ws) > now);
 }
 
 // Returns { schedule, changed }. restart (START PLAN) keeps this week's items that already

@@ -80,24 +80,32 @@ test("a plan with one type makes only that type", () => {
 const plan = { activities: [strain(avail(WEEKDAYS, [b(360, 420)]))] }; // Mon, Wed, Fri at 6:00
 
 test("generation drops anything at or before now", () => {
-  assert.deepEqual(generateItems(plan, wednesday).map((i) => i.id), ["strain-4-360"]);
-  assert.equal(generateItems(plan, local(2026, 11, 11, 5, 59)).length, 2, "Wed 6:00 is still ahead");
+  // Mid-week start: sessions move to the days still ahead (Thu, Fri) instead of being lost.
+  assert.deepEqual(generateItems(plan, wednesday).map((i) => i.id), ["strain-3-360", "strain-4-360"]);
+  assert.equal(generateItems(plan, local(2026, 11, 11, 5, 59)).length, 3, "Wed 6:00 is still ahead (Wed, Thu, Fri)");
+});
+
+test("a plan started today uses free time later today, never earlier", () => {
+  const p = { activities: [recovery(avail(ALL, [b(600, 660), b(1080, 1140)]))] };
+  const items = generateItems(p, local(2026, 11, 15, 12)); // Sunday noon: only 6 PM is left
+  assert.ok(items.length >= 1);
+  assert.ok(items.every((i) => i.day === 6 && i.startMin >= 1080), JSON.stringify(items));
 });
 
 test("ensure: new week, keep as is, restart keeps the past", () => {
   const fresh = ensureSchedule(null, plan, wednesday);
   assert.equal(fresh.changed, true);
   assert.equal(fresh.schedule.weekStart, "2026-11-09");
-  assert.deepEqual(fresh.schedule.items.map((i) => i.id), ["strain-4-360"]);
+  assert.deepEqual(fresh.schedule.items.map((i) => i.id), ["strain-3-360", "strain-4-360"]);
 
   const stored = { version: 1, weekStart: "2026-11-09", items: [
     { id: "strain-0-360", type: "strain", day: 0, startMin: 360, durationMin: 60 },
     { id: "strain-3-600", type: "strain", day: 3, startMin: 600, durationMin: 60 },
   ] };
   assert.equal(ensureSchedule(stored, plan, wednesday).schedule, stored, "a reload never moves suggestions");
-  assert.deepEqual(ensureSchedule(stored, plan, wednesday, { restart: true }).schedule.items.map((i) => i.id), ["strain-0-360", "strain-4-360"]);
+  assert.deepEqual(ensureSchedule(stored, plan, wednesday, { restart: true }).schedule.items.map((i) => i.id), ["strain-0-360", "strain-3-360", "strain-4-360"]);
   const old = { ...stored, weekStart: "2026-11-02" };
-  assert.deepEqual(ensureSchedule(old, plan, wednesday).schedule.items.map((i) => i.id), ["strain-4-360"]);
+  assert.deepEqual(ensureSchedule(old, plan, wednesday).schedule.items.map((i) => i.id), ["strain-3-360", "strain-4-360"]);
 });
 
 test("schedule storage: per user, never throws", () => {
