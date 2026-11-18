@@ -1,6 +1,9 @@
 // Pure: plan + schedule + this week's workouts -> the Plan Progress page view model (13.15, 13.16.5).
 // While workouts are loading or failed, a session whose time has passed shows "—" (never a guess).
-import { weekStart, formatHMMSS, formatClock } from "./time.js";
+import { weekStart, formatHMMSS } from "./time.js";
+import { classifyWorkout } from "./metrics.js";
+import { formatTime } from "./today.js";
+import { ghost } from "./planned-rows.js";
 import { sumSeconds } from "./metrics.js";
 import { targetMinutes } from "./ideal-week.js";
 import { itemEnd } from "./schedule.js";
@@ -10,8 +13,6 @@ import { weekdayIndex, addDays, dateKey } from "./time.js";
 import { weekStrip, weekRangeLabel, summaryTiles, pace, storedEntries, dayEntries, dayPercent, dayVerdict, shortDate } from "./week-view.js";
 
 const DASH = "—";
-const DAY_ABBR = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-const DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const TYPES = ["strain", "recovery"];
 
 export function ringLabel(seconds) {
@@ -49,61 +50,66 @@ export function activityTimeCard(type, seconds) {
   };
 }
 
-export function suggestionCard(item, ws, now) {
+// --- rows (the shared activity row; rendered by entry-row.js)
+
+const CAPTION = { DONE: ["DONE", "done"], EXTRA: ["EXTRA", "extra"], MISSED: ["MISSED", "missed"], PLANNED: ["PLANNED", ""], "AWAITING SYNC": ["AWAITING SYNC", ""] };
+const caption = (status) => ({ text: CAPTION[status][0], tone: CAPTION[status][1] });
+
+function workoutRow(workout, status) {
+  const label = String(workout.sport_name ?? "").trim().toUpperCase() || "ACTIVITY";
+  const strain = workout.score_state === "SCORED" && typeof workout.score?.strain === "number" ? workout.score.strain.toFixed(1) : "–";
+  const start = formatTime(workout.start);
+  const end = formatTime(workout.end);
+  return {
+    at: Date.parse(workout.start),
+    row: {
+      kind: "workout",
+      type: classifyWorkout(workout),
+      label,
+      badge: strain,
+      start,
+      end,
+      caption: caption(status),
+      ariaLabel: `${label.toLowerCase()}, strain ${strain === "–" ? "not scored yet" : strain}, ${start} to ${end ?? "now"}, ${status.toLowerCase()}`,
+    },
+  };
+}
+
+function ghostRow(item, ws, state, captionValue, prediction) {
+  const entry = ghost(item, ws, state, prediction);
+  return { at: entry.at, row: { ...entry.row, caption: captionValue, ariaLabel: `${entry.row.ariaLabel}, ${captionValue.text === DASH ? "not checked yet" : captionValue.text.toLowerCase()}` } };
+}
+
+const GHOST_STATE = { PLANNED: "planned", "AWAITING SYNC": "awaiting", MISSED: "missed" };
+
+// One entry from deriveStatuses -> { at, row }.
+export function entryRow(entry, ws, prediction = null) {
+  if (entry.kind === "extra") return workoutRow(entry.workout, "EXTRA");
+  if (entry.status === "DONE") return workoutRow(entry.workout, "DONE");
+  return ghostRow(entry.item, ws, GHOST_STATE[entry.status], caption(entry.status), prediction);
+}
+
+// While workouts load (or after a failure): a session whose time has passed shows "—", never a guess.
+export function storedRow(item, ws, now, prediction = null) {
   const due = itemEnd(item, ws) <= now;
-  const kind = item.type === "strain" ? "strain activity" : "recovery activity";
-  const time = formatClock(item.startMin);
-  return {
-    id: item.id,
-    day: DAY_ABBR[item.day],
-    title: kind.toUpperCase(),
-    subtitle: `${time} · ~${item.durationMin} min`,
-    status: due ? DASH : "PLANNED",
-    style: due ? "due" : "planned",
-    label: `${DAY_FULL[item.day]}, ${kind}, ${time}, about ${item.durationMin} minutes, ${due ? "not checked yet" : "planned"}`,
-  };
+  return ghostRow(item, ws, due ? "pending" : "planned", due ? { text: DASH, tone: "" } : caption("PLANNED"), prediction);
 }
 
-const STYLE = { PLANNED: "planned", "AWAITING SYNC": "planned", DONE: "done", MISSED: "missed", EXTRA: "extra" };
+const byTime = (list) => [...list].sort((a, b) => a.at - b.at);
 
-function actual(workout) {
-  const start = new Date(workout.start);
-  const minutes = Math.round((Date.parse(workout.end) - start.getTime()) / 60000);
-  return { day: weekdayIndex(start), clock: formatClock(start.getHours() * 60 + start.getMinutes()), minutes };
-}
-
-export function entryCard(entry, ws) {
-  if (entry.kind === "extra") {
-    const a = actual(entry.workout);
-    const title = String(entry.workout.sport_name ?? "").trim().toUpperCase() || "ACTIVITY";
-    return {
-      id: `extra-${entry.workout.id ?? entry.at}`,
-      day: DAY_ABBR[a.day],
-      title,
-      subtitle: `${a.clock} · ${a.minutes} min`,
-      status: "EXTRA",
-      style: "extra",
-      label: `${DAY_FULL[a.day]}, ${title.toLowerCase()}, ${a.clock}, ${a.minutes} minutes, extra`,
-    };
+// The week grouped by day, days without rows left out.
+export function groupByDay(entries, ws, now) {
+  const today = weekdayIndex(now);
+  const groups = [];
+  for (let d = 0; d < 7; d++) {
+    const rows = byTime(entries.filter((e) => weekdayIndex(new Date(e.at)) === d && e.at >= ws.getTime() && e.at < addDays(ws, 7).getTime())).map((e) => e.row);
+    if (rows.length) groups.push({ heading: `${d === today ? "TODAY · " : ""}${shortDate(addDays(ws, d))}`, rows });
   }
-  const { item, status } = entry;
-  const kind = item.type === "strain" ? "strain activity" : "recovery activity";
-  const done = status === "DONE" ? actual(entry.workout) : null;
-  const time = done ? done.clock : formatClock(item.startMin);
-  const length = done ? `${done.minutes} min` : `~${item.durationMin} min`;
-  return {
-    id: item.id,
-    day: DAY_ABBR[item.day],
-    title: kind.toUpperCase(),
-    subtitle: `${time} · ${length}`,
-    status,
-    style: STYLE[status],
-    label: `${DAY_FULL[item.day]}, ${kind}, ${time}, ${done ? `${done.minutes} minutes` : `about ${item.durationMin} minutes`}, ${status.toLowerCase()}`,
-  };
+  return groups;
 }
 
 // workouts: an array once loaded, or null while loading or after a failure. syncAt: Date or null.
-export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt = null }) {
+export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt = null, prediction = null }) {
   const ws = weekStart(now);
   const types = TYPES.filter((t) => plan.activities.some((a) => a.type === t));
   const items = [...(schedule?.items ?? [])].sort((a, b) => a.day - b.day || a.startMin - b.startMin);
@@ -125,12 +131,12 @@ export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt =
     strip: weekStrip(entries ?? storedEntries(items), now, ws),
     tiles: summaryTiles(entries, items),
     cards,
-    activities: entries ? entries.map((e) => entryCard(e, ws)) : items.map((item) => suggestionCard(item, ws, now)),
+    groups: groupByDay(entries ? entries.map((e) => entryRow(e, ws, prediction)) : items.map((item) => storedRow(item, ws, now, prediction)), ws, now),
   };
 }
 
 // The Daily Report for one day of this week (dayKey YYYY-MM-DD).
-export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null, dayKey }) {
+export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null, dayKey, prediction = null }) {
   const ws = weekStart(now);
   const day = [0, 1, 2, 3, 4, 5, 6].find((d) => dateKey(addDays(ws, d)) === dayKey) ?? weekdayIndex(now);
   const today = weekdayIndex(now);
@@ -147,8 +153,8 @@ export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null
     percent: percentBlock(mine ? dayPercent(mine) : null),
     verdict: summary?.verdict ?? null,
     counts: summary ? summary.counts : DASH,
-    activities: mine
-      ? mine.map((e) => entryCard(e, ws))
-      : items.filter((i) => i.day === day).map((item) => suggestionCard(item, ws, now)),
+    activities: byTime(mine
+      ? mine.map((e) => entryRow(e, ws, prediction))
+      : items.filter((i) => i.day === day).map((item) => storedRow(item, ws, now, prediction))).map((e) => e.row),
   };
 }

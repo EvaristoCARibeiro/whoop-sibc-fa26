@@ -135,15 +135,8 @@ export function pace({ type, doneMin, entries, items, minSessions }) {
       sentence = `At this rate you'll finish at ${X} of ${T} (${P}%). Your remaining sessions fall ${formatHMM(short)} short: add about ${extra} extra ${extra === 1 ? "session" : "sessions"} of ${L} min.`;
     }
   }
-  const lines = [];
-  if (remainMin > 0) lines.push(`Still needed: ${formatHMM(remainMin)}`);
-  lines.push(`Sessions ahead: ${n} · ${formatHMM(aheadMin)}`);
-  if (remainMin > 0) {
-    const more = Math.ceil(remainMin / L);
-    lines.push(`To get there: ${more} more ${more === 1 ? "session" : "sessions"} of about ${L} min`);
-  }
   const tone = { "GOAL REACHED": "good", "ON PACE": "good", "BEHIND PACE": "warn", "OFF PACE": "bad" }[status];
-  return { status, tone, lines, sentence, projected, rate };
+  return { status, tone, sentence, projected, rate };
 }
 
 // --- Daily Report: one day's summary

@@ -21,7 +21,7 @@ test("only today's items make ghosts, with proposed times and labels", () => {
     ["ANY STRAIN ACTIVITY", "6:00 AM", "6:35 AM", "–", "planned"],
     ["ANY RECOVERY ACTIVITY", "6:00 PM", "6:20 PM", "–", "planned"],
   ]);
-  assert.match(clean(g[0].row.ariaLabel), /^Planned: any strain activity, 6:00 AM to 6:35 AM$/);
+  assert.match(clean(g[0].row.ariaLabel), /^Planned: any strain activity, predicted strain unknown, 6:00 AM to 6:35 AM$/);
   assert.equal(plannedEntries({ items: [], ws, types, workouts: [], now: wednesday(5), syncAt: null }).length, 0, "no schedule: no ghosts");
 });
 
@@ -34,7 +34,8 @@ test("missed keeps a red ghost; a late workout does not remove it", () => {
   const g = ghosts({ workouts: [run(wednesday(9), 35)], now: wednesday(10), syncAt: wednesday(9, 50) });
   assert.equal(g[0].row.state, "missed");
   assert.match(g[0].row.ariaLabel, /^Missed/);
-  assert.equal(ghosts({ workouts: [], now: wednesday(10) })[0].row.state, "planned", "no sync yet: still planned");
+  assert.equal(ghosts({ workouts: [], now: wednesday(10) })[0].row.state, "awaiting", "no sync yet: awaiting, looks planned");
+  assert.equal(ghosts({ workouts: [], now: wednesday(5) })[0].row.state, "planned");
 });
 
 test("loading or failure: ghosts are planned, never done or missed", () => {

@@ -4,10 +4,15 @@ import { deriveStatuses } from "./status.js";
 import { itemStart, itemEnd } from "./schedule.js";
 import { weekdayIndex } from "./time.js";
 import { formatTime } from "./today.js";
+import { predictionBadge } from "./strain.js";
 
-const LABELS = { strain: "ANY STRAIN ACTIVITY", recovery: "ANY RECOVERY ACTIVITY" };
+const STATE = { PLANNED: "planned", "AWAITING SYNC": "awaiting", MISSED: "missed" };
+export const LABELS = { strain: "ANY STRAIN ACTIVITY", recovery: "ANY RECOVERY ACTIVITY" };
 
-function ghost(item, ws, state, timeZone) {
+const WORDS = { planned: "Planned", pending: "Planned", awaiting: "Awaiting sync", missed: "Missed" };
+
+// state: "planned" | "awaiting" | "missed", or "pending" (time passed, workouts not loaded yet). prediction: { strain, recovery } (numbers or null).
+export function ghost(item, ws, state, prediction, timeZone) {
   const start = formatTime(itemStart(item, ws).toISOString(), timeZone);
   const end = formatTime(itemEnd(item, ws).toISOString(), timeZone);
   return {
@@ -16,24 +21,24 @@ function ghost(item, ws, state, timeZone) {
       kind: "planned",
       type: item.type,
       label: LABELS[item.type],
-      badge: "–",
+      badge: predictionBadge(prediction?.[item.type]),
       start,
       end,
       state,
-      ariaLabel: `${state === "missed" ? "Missed" : "Planned"}: ${LABELS[item.type].toLowerCase()}, ${start} to ${end}`,
+      ariaLabel: `${WORDS[state]}: ${LABELS[item.type].toLowerCase()}, predicted strain ${predictionBadge(prediction?.[item.type]) === "–" ? "unknown" : predictionBadge(prediction?.[item.type])}, ${start} to ${end}`,
     },
   };
 }
 
 // workouts: everything since local midnight once loaded, or null while loading or after a failure
 // (then every ghost is planned: never guess done or missed).
-export function plannedEntries({ items, workouts, now, syncAt, types, ws, timeZone }) {
+export function plannedEntries({ items, workouts, now, syncAt, types, ws, timeZone, prediction = null }) {
   const today = weekdayIndex(now);
   const todays = items.filter((item) => item.day === today);
-  if (!workouts) return todays.map((item) => ghost(item, ws, "planned", timeZone));
+  if (!workouts) return todays.map((item) => ghost(item, ws, "planned", prediction, timeZone));
   return deriveStatuses(todays, workouts, now, syncAt, { types, ws })
     .filter((e) => e.kind === "suggestion" && e.status !== "DONE")
-    .map((e) => ghost(e.item, ws, e.status === "MISSED" ? "missed" : "planned", timeZone));
+    .map((e) => ghost(e.item, ws, STATE[e.status], prediction, timeZone));
 }
 
 export function mergePlannedRows(realEntries, ghostEntries) {

@@ -1,5 +1,6 @@
 // DOM for the Plan Progress page (#/plan). Widths only via element.style (CSP).
 import { progressBlock } from "./plan-render.js";
+import { renderEntryList, renderEntryGroups } from "./entry-row.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -45,21 +46,10 @@ function timeCard(card) {
   if (card.pace) {
     const block = el("div", "pace");
     block.append(el("span", `pace-pill is-${card.pace.tone}`, card.pace.status));
-    for (const line of card.pace.lines) block.append(el("p", "pace-line", line));
     block.append(el("p", "pace-sentence", card.pace.sentence));
     root.append(block);
   }
   return root;
-}
-
-function suggestion(item) {
-  const li = el("li", `card suggestion is-${item.style}`);
-  li.setAttribute("aria-label", item.label);
-  const text = el("div", "suggestion-text");
-  text.append(el("span", "suggestion-title", item.title), el("span", "suggestion-sub", item.subtitle));
-  li.append(el("span", "suggestion-day", item.day), text, el("span", "suggestion-status", item.status));
-  for (const child of li.children) child.setAttribute("aria-hidden", "true");
-  return li;
 }
 
 const FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -100,16 +90,6 @@ export function renderStrip(container, strip, { onSelect } = {}) {
   }));
 }
 
-export function renderActivityList(container, activities, emptyText) {
-  if (activities.length) {
-    const ul = el("ul", "suggestion-list");
-    ul.append(...activities.map(suggestion));
-    container.replaceChildren(ul);
-  } else {
-    container.replaceChildren(el("p", "suggestion-empty", emptyText));
-  }
-}
-
 export function renderDaily(vm, onSelect) {
   document.getElementById("daily-date").textContent = vm.dateLine;
   renderStrip(document.getElementById("daily-strip"), vm.strip, { onSelect });
@@ -118,7 +98,7 @@ export function renderDaily(vm, onSelect) {
   verdict.hidden = !vm.verdict;
   verdict.textContent = vm.verdict ?? "";
   document.getElementById("daily-counts").textContent = vm.counts;
-  renderActivityList(document.getElementById("daily-activities"), vm.activities, "Nothing planned or logged for this day.");
+  renderEntryList(document.getElementById("daily-activities"), vm.activities, "Nothing planned or logged for this day.");
 }
 
 export function renderProgress(vm) {
@@ -134,5 +114,5 @@ export function renderProgress(vm) {
     progressBlock(vm.daily, "OF DAILY GOALS"),
   );
   document.getElementById("time-cards").replaceChildren(...vm.cards.map(timeCard));
-  renderActivityList(document.getElementById("suggestions"), vm.activities, "No activities planned yet this week.");
+  renderEntryGroups(document.getElementById("suggestions"), vm.groups, "No activities planned yet this week.");
 }

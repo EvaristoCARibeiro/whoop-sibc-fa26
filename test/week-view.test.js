@@ -57,7 +57,7 @@ const pace = (doneMin, entries, opts = {}) => W.pace({ type: "strain", doneMin, 
 
 test("pace: the four outcomes and their boundaries", () => {
   assert.equal(pace(180, []).status, "GOAL REACHED");
-  assert.equal(pace(200, []).lines.length, 1, "no still-needed or to-get-there lines");
+  assert.deepEqual(Object.keys(pace(200, [])).sort(), ["projected", "rate", "sentence", "status", "tone"], "only a status and one sentence");
 
   const onPace = pace(90, [s("DONE"), s("PLANNED", "strain", 3, 360, 90)]); // rate 1: 90 + 90 = 180 exactly
   assert.equal(onPace.status, "ON PACE");

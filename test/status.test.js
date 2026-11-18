@@ -109,19 +109,21 @@ test("recovery with target 60 and limits 3-5 gets 3 sessions of 20 minutes", () 
   assert.deepEqual(items.map((i) => i.durationMin), [20, 20, 20]);
 });
 
-test("view model: chronological cards, actual vs planned subtitles, styles", () => {
+test("view model: rows by day, actual vs planned times, captions", () => {
   const schedule = { version: 1, weekStart: "2026-11-09", items: [item("strain", 0, 360, 45), item("strain", 4, 360, 45), item("strain", 2, 360, 45)] };
   const plan = { activities: [{ type: "strain" }] };
   const workouts = [w(0, 360, 4, 46), w(1, 1080, 0, 30, "Tennis")];
   const vm = buildProgressViewModel({ plan, schedule, workouts, now: local(2026, 11, 11, 12), syncAt: local(2026, 11, 11, 11) });
-  assert.deepEqual(vm.activities.map((c) => [c.day, c.title, c.subtitle, c.status, c.style]), [
-    ["MON", "STRAIN ACTIVITY", "6:04 AM · 46 min", "DONE", "done"],
-    ["TUE", "TENNIS", "6:00 PM · 30 min", "EXTRA", "extra"],
-    ["WED", "STRAIN ACTIVITY", "6:00 AM · ~45 min", "MISSED", "missed"],
-    ["FRI", "STRAIN ACTIVITY", "6:00 AM · ~45 min", "PLANNED", "planned"],
+  const clean = (s) => s.replace(/\s/g, " ");
+  assert.deepEqual(vm.groups.map((g) => g.heading), ["MON NOV 9", "TUE NOV 10", "TODAY · WED NOV 11", "FRI NOV 13"]);
+  assert.deepEqual(vm.groups.flatMap((g) => g.rows).map((r) => [r.kind, r.label, clean(r.start), r.caption.text, r.caption.tone, r.state ?? null]), [
+    ["workout", "RUNNING", "6:04 AM", "DONE", "done", null],
+    ["workout", "TENNIS", "6:00 PM", "EXTRA", "extra", null],
+    ["planned", "ANY STRAIN ACTIVITY", "6:00 AM", "MISSED", "missed", "missed"],
+    ["planned", "ANY STRAIN ACTIVITY", "6:00 AM", "PLANNED", "", "planned"],
   ]);
   assert.equal(vm.daily.display, "0", "Wednesday's one session was missed");
   const awaiting = buildProgressViewModel({ plan, schedule, workouts: [], now: local(2026, 11, 11, 12) });
-  assert.equal(awaiting.activities[1].status, "AWAITING SYNC");
-  assert.equal(awaiting.activities[1].style, "planned");
+  const wed = awaiting.groups.find((g) => g.heading.startsWith("TODAY")).rows[0];
+  assert.deepEqual([wed.state, wed.caption.text], ["awaiting", "AWAITING SYNC"]);
 });

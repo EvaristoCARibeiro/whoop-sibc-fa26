@@ -162,17 +162,18 @@ test("loading or failure shows dashes and no message", () => {
   assert.equal(vm.weekly.display, "—");
 });
 
-test("suggestion cards: time order, planned versus already due", () => {
+test("rows while loading: grouped by day, planned versus already due", () => {
   const schedule = { version: 1, weekStart: "2026-11-09", items: [
     { id: "strain-4-360", type: "strain", day: 4, startMin: 360, durationMin: 45 },
     { id: "recovery-0-1110", type: "recovery", day: 0, startMin: 1110, durationMin: 20 },
   ] };
   const vm = buildProgressViewModel({ plan, schedule, workouts: null, now: wednesday }); // loading
-  assert.deepEqual(vm.activities.map((a) => [a.day, a.title, a.subtitle, a.status]), [
-    ["MON", "RECOVERY ACTIVITY", "6:30 PM · ~20 min", "—"],
-    ["FRI", "STRAIN ACTIVITY", "6:00 AM · ~45 min", "PLANNED"],
+  const clean = (s) => s.replace(/\s/g, " ");
+  assert.deepEqual(vm.groups.map((g) => g.heading), ["MON NOV 9", "FRI NOV 13"]);
+  assert.deepEqual(vm.groups.flatMap((g) => g.rows).map((r) => [r.kind, r.label, clean(r.start), clean(r.end), r.state, r.caption.text]), [
+    ["planned", "ANY RECOVERY ACTIVITY", "6:30 PM", "6:50 PM", "pending", "—"],
+    ["planned", "ANY STRAIN ACTIVITY", "6:00 AM", "6:45 AM", "planned", "PLANNED"],
   ]);
-  assert.equal(vm.activities[1].label, "Friday, strain activity, 6:00 AM, about 45 minutes, planned");
 });
 
 test("plan progress back arrow always goes Home", () => {

@@ -12,13 +12,14 @@ import { renderActivityGoal, renderActivitiesSection } from "./activity-render.j
 import { buildPlanCardViewModel } from "./plan-card.js";
 import { buildMetricsViewModel } from "./metrics.js";
 import { renderPlanCard, renderMetrics } from "./plan-render.js";
-import { fourWeekWindow, weekStart, dateKey, startOfDay, weekdayIndex } from "./time.js";
+import { weekStart, dateKey, weekdayIndex } from "./time.js";
 import { readSchedule, writeSchedule, ensureSchedule } from "./schedule.js";
 import { buildProgressViewModel, buildDayViewModel } from "./progress.js";
 import { weekDates } from "./week-view.js";
 import { deriveStatuses, dailyPercent, lastSyncAt } from "./status.js";
 import { renderProgress, renderDaily } from "./progress-render.js";
 import { sumSeconds } from "./metrics.js";
+import { predictions, strainReport, historyStart } from "./strain.js";
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,12 @@ for (const node of document.querySelectorAll("[data-plan-name]")) node.textConte
 
 const VIEWS = { home: "dashboard", plans: "view-plans", "plan-details": "view-plan-details", "activity-goal": "view-activity-goal", "plan-progress": "view-plan-progress", daily: "view-daily" };
 // Preview of plan mode with sample data; nothing is saved.
-const SAMPLE_MODE = new URLSearchParams(location.search).get("plan") === "sample";
+const PARAMS = new URLSearchParams(location.search);
+const SAMPLE_MODE = PARAMS.get("plan") === "sample";
+// ?ghosts=sample: sample planned sessions for today (owner checks only; ignores storage).
+const GHOSTS_SAMPLE = PARAMS.get("ghosts") === "sample";
+// ?debug=strain: one console line per Home refresh about the predicted strain. Silent otherwise.
+const DEBUG_STRAIN = PARAMS.get("debug") === "strain";
 
 let loading = false;
 let hasRendered = false;
@@ -70,14 +76,22 @@ function hasSavedPlan() {
   return Boolean(readPlan(localStorage, userId));
 }
 
-// This week's workouts, through the shared loader and its 5-minute cache. null on failure.
-async function loadWeekWorkouts(now) {
+// The one workout history request every page shares: from the Monday four weeks before this
+// week's Monday through now, cached 5 minutes. null on failure (no error text).
+async function loadHistory(now) {
   try {
-    return await api.workoutsBetween(weekStart(now));
+    return await api.workoutsBetween(historyStart(now));
   } catch (error) {
     if (error instanceof SignedOutError) showSignIn();
     return null;
   }
+}
+
+// This week's workouts, cut from the shared history. null on failure.
+async function loadWeekWorkouts(now) {
+  const history = await loadHistory(now);
+  const ws = weekStart(now).getTime();
+  return history ? history.filter((w) => Date.parse(w.start) >= ws) : null;
 }
 
 let homeRequest = 0;
@@ -114,11 +128,11 @@ async function showProgress() {
   $("summary-error").hidden = true;
   renderProgress(buildProgressViewModel({ plan, schedule, workouts: null, now }));
   // The sync marker is optional: if it fails, nothing turns MISSED (due items wait as AWAITING SYNC).
-  const [workouts, cycle] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null)]);
+  const [workouts, cycle, history] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null), loadHistory(now)]);
   if (request !== progressRequest || currentRoute !== "plan-progress") return;
   $("suggestions-error").hidden = workouts !== null;
   $("summary-error").hidden = workouts !== null;
-  if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts) }));
+  if (workouts) renderProgress(buildProgressViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts), prediction: predictions(history, now) }));
 }
 
 let metricsRequest = 0;
@@ -126,13 +140,8 @@ async function loadMetrics() {
   const request = ++metricsRequest;
   const now = new Date();
   renderMetrics($("metrics"), $("metrics-count"), buildMetricsViewModel(null, now));
-  const { start, end } = fourWeekWindow(now);
-  let workouts = null;
-  try {
-    workouts = await api.workoutsBetween(start, end);
-  } catch (error) {
-    if (error instanceof SignedOutError) return showSignIn();
-  }
+  // The four-week averages count only the complete weeks; the shared history covers them.
+  const workouts = await loadHistory(now);
   if (request === metricsRequest && currentRoute === "plan-details") {
     renderMetrics($("metrics"), $("metrics-count"), buildMetricsViewModel(workouts, now));
   }
@@ -196,10 +205,10 @@ async function showDaily() {
   };
   $("daily-error").hidden = true;
   renderDaily(buildDayViewModel({ plan, schedule, workouts: null, now, dayKey }), select);
-  const [workouts, cycle] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null)]);
+  const [workouts, cycle, history] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null), loadHistory(now)]);
   if (request !== dailyRequest || currentRoute !== "daily") return;
   $("daily-error").hidden = workouts !== null;
-  if (workouts) renderDaily(buildDayViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts), dayKey }), select);
+  if (workouts) renderDaily(buildDayViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts), dayKey, prediction: predictions(history, now) }), select);
 }
 
 function showRoute() {
@@ -242,24 +251,52 @@ function showRoute() {
   }
 }
 
-// Today's real rows plus ghost rows for today's suggested sessions (plan mode only).
-// todayWorkouts: workouts since local midnight, or null while loading or after a failure.
-function homeRows(data, vm, todayWorkouts) {
-  const plan = readPlan(localStorage, userId);
-  if (!plan || SAMPLE_MODE) return activityEntries(data, undefined, new Date()).map((e) => e.row);
+// Sample planned sessions for today, relative to now (?ghosts=sample).
+function sampleItems(now) {
+  const day = weekdayIndex(now);
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const at = (offset, type, durationMin) => ({ id: `sample-${type}-${offset}`, type, day, startMin: minute + offset, durationMin });
+  return [at(-90, "strain", 35), at(180, "strain", 45), at(300, "recovery", 20)]
+    .filter((i) => i.startMin >= 0 && i.startMin + i.durationMin < 24 * 60);
+}
+
+function logStrainDebug(history, now) {
+  if (!DEBUG_STRAIN) return;
+  const parts = ["strain", "recovery"].map((type) => {
+    const r = strainReport(history, type, now);
+    return `${type}: ${r.records} records, ${r.scored} scored, average ${r.average ?? `null (${r.reason})`}`;
+  });
+  const names = [...new Set((history ?? []).map((w) => w.sport_name))].join(", ");
+  const status = history ? `finished, ${history.length} records since ${historyStart(now).toISOString()}` : "failed or not loaded";
+  console.log(`[debug strain] history ${status} | ${parts.join(" | ")} | sport names: ${names || "none"}`);
+}
+
+// Today's real rows plus ghost rows for today's suggested sessions (plan mode, or ?ghosts=sample).
+// history: the shared workout history, or null while loading or after a failure.
+function homeRows(data, vm, history) {
   const now = new Date();
-  const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
-  if (changed) writeSchedule(localStorage, userId, schedule);
-  const workouts = todayWorkouts ? mergeWorkouts(todayWorkouts, data.workouts) : null;
+  const real = activityEntries(data, undefined, now);
+  const plan = readPlan(localStorage, userId);
+  if (SAMPLE_MODE || (!plan && !GHOSTS_SAMPLE)) return real.map((e) => e.row);
+  let items;
+  if (GHOSTS_SAMPLE) {
+    items = sampleItems(now);
+  } else {
+    const { schedule, changed } = ensureSchedule(readSchedule(localStorage, userId), plan, now);
+    if (changed) writeSchedule(localStorage, userId, schedule);
+    items = schedule.items;
+  }
+  const workouts = history ? mergeWorkouts(history, data.workouts) : null;
   const ghosts = plannedEntries({
-    items: schedule.items,
+    items,
     workouts,
     now,
     syncAt: workouts ? lastSyncAt(data.cycle, workouts) : null,
-    types: plan.activities.map((a) => a.type),
+    types: GHOSTS_SAMPLE ? ["strain", "recovery"] : plan.activities.map((a) => a.type),
     ws: weekStart(now),
+    prediction: predictions(workouts, now),
   });
-  return mergePlannedRows(activityEntries(data, undefined, new Date()), ghosts);
+  return mergePlannedRows(real, ghosts);
 }
 
 function markJournalToday() {
@@ -285,8 +322,8 @@ async function load() {
     renderLoadingRows($("activities"));
   }
   markJournalToday();
-  // Since-midnight workouts, only for matching ghost rows; started alongside the other calls.
-  const todayWorkouts = api.workoutsBetween(startOfDay(new Date())).catch(() => null);
+  // The shared workout history (ghost matching and predicted strain), alongside the other calls.
+  const historyLoad = loadHistory(new Date());
   try {
     const data = await api.loadToday();
     const firstId = userId === null;
@@ -304,8 +341,10 @@ async function load() {
     if (currentRoute !== parseRoute(location.hash)) showRoute();
     const vm = buildViewModel(data);
     render({ ...vm, activities: homeRows(data, vm, null) });
-    todayWorkouts.then((workouts) => {
-      if (workouts) renderActivities($("activities"), homeRows(data, vm, workouts));
+    // Redraw once the history arrives, so ghosts get their status and predicted strain.
+    historyLoad.then((history) => {
+      logStrainDebug(history, new Date());
+      if (history) renderActivities($("activities"), homeRows(data, vm, history));
     });
     if (currentRoute === "home") renderHomePlan();
     hasRendered = true;
