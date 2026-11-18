@@ -1,4 +1,5 @@
 const WORKOUT_PAGE_LIMIT = 10;
+const CYCLE_PAGE_LIMIT = 4;
 const WORKOUT_CACHE_MS = 5 * 60 * 1000;
 
 export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), now = Date.now }) {
@@ -26,28 +27,32 @@ export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), no
     return res.json();
   }
 
-  async function fetchWorkoutPages(start, end) {
+  async function fetchPages(path, start, end, pageLimit) {
     const records = [];
     let nextToken = null;
-    for (let page = 0; page < WORKOUT_PAGE_LIMIT; page++) {
+    for (let page = 0; page < pageLimit; page++) {
       const params = new URLSearchParams({ start: start.toISOString(), limit: "25" });
       if (end) params.set("end", end.toISOString());
       if (nextToken) params.set("nextToken", nextToken);
-      const body = await getJson(`v2/activity/workout?${params}`);
+      const body = await getJson(`${path}?${params}`);
       records.push(...(body.records ?? []));
       nextToken = body.next_token;
       if (!nextToken) return records;
     }
-    throw new Error("workout history exceeded the page limit");
+    throw new Error(`${path} history exceeded the page limit`);
   }
 
+  const fetchWorkoutPages = (start, end) => fetchPages("v2/activity/workout", start, end, WORKOUT_PAGE_LIMIT);
+
   let cycleCache = null;
+  const cycleHistoryCache = new Map();
 
   return {
     // END PLAN: forget cached workouts so nothing from the old plan's week lingers.
     clearCache() {
       workoutCache.clear();
       cycleCache = null;
+      cycleHistoryCache.clear();
     },
 
     // The most recent cycle record, used only as a sync marker (its updated_at). Cached for 5 minutes.
@@ -56,6 +61,17 @@ export function createApi({ auth, workerUrl, fetchFn = (...a) => fetch(...a), no
       const promise = getJson("v2/cycle?limit=1").then((body) => body.records?.[0] ?? null);
       cycleCache = { at: now(), promise };
       promise.catch(() => { cycleCache = null; });
+      return promise;
+    },
+
+    // Every cycle that started since start, across up to 4 pages. Cached for 5 minutes.
+    cyclesSince(start) {
+      const key = start.toISOString();
+      const cached = cycleHistoryCache.get(key);
+      if (cached && now() - cached.at < WORKOUT_CACHE_MS) return cached.promise;
+      const promise = fetchPages("v2/cycle", start, null, CYCLE_PAGE_LIMIT);
+      cycleHistoryCache.set(key, { at: now(), promise });
+      promise.catch(() => cycleHistoryCache.delete(key));
       return promise;
     },
 

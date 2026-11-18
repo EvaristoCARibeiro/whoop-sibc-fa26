@@ -20,6 +20,7 @@ import { deriveStatuses, dailyPercent, lastSyncAt } from "./status.js";
 import { renderProgress, renderDaily } from "./progress-render.js";
 import { sumSeconds } from "./metrics.js";
 import { predictions, strainReport, historyStart } from "./strain.js";
+import { finishedDays } from "./predict-day-strain.js";
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
@@ -205,10 +206,19 @@ async function showDaily() {
   };
   $("daily-error").hidden = true;
   renderDaily(buildDayViewModel({ plan, schedule, workouts: null, now, dayKey }), select);
-  const [workouts, cycle, history] = await Promise.all([loadWeekWorkouts(now), api.latestCycle().catch(() => null), loadHistory(now)]);
+  const [workouts, cycle, history, cycles] = await Promise.all([
+    loadWeekWorkouts(now),
+    api.latestCycle().catch(() => null),
+    loadHistory(now),
+    api.cyclesSince(historyStart(now)).catch(() => null), // no history: the ring shows a dash
+  ]);
   if (request !== dailyRequest || currentRoute !== "daily") return;
   $("daily-error").hidden = workouts !== null;
-  if (workouts) renderDaily(buildDayViewModel({ plan, schedule, workouts, now, syncAt: lastSyncAt(cycle, workouts), dayKey, prediction: predictions(history, now) }), select);
+  const days = cycles && history ? finishedDays(cycles, history) : null;
+  const strainSoFar = cycle?.score_state === "SCORED" ? cycle.score?.strain ?? null : null;
+  const vm = buildDayViewModel({ plan, schedule, workouts, now, syncAt: workouts ? lastSyncAt(cycle, workouts) : null, dayKey, prediction: predictions(history, now), finishedDays: days, strainSoFar });
+  if (DEBUG_STRAIN) console.log(`[debug strain] day lookup ${dayKey}: ${cycles ? `${cycles.length} cycles, ${days?.length ?? 0} finished days` : "cycle history failed"} | ${vm.predicted.show ? `${vm.predicted.display} (${vm.predicted.step})` : "past day, hidden"}`);
+  renderDaily(vm, select);
 }
 
 function showRoute() {

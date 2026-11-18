@@ -1,6 +1,7 @@
 // DOM for the Plan Progress page (#/plan). Widths only via element.style (CSP).
 import { progressBlock } from "./plan-render.js";
 import { renderEntryList, renderEntryGroups } from "./entry-row.js";
+import { createRing } from "./render.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -90,7 +91,24 @@ export function renderStrip(container, strip, { onSelect } = {}) {
   }));
 }
 
+let predictedRing = null;
+
+// Home's strain ring, smaller, labelled PREDICTED STRAIN, not a link.
+function renderPredicted(predicted) {
+  const box = document.getElementById("daily-predicted");
+  box.hidden = !predicted.show;
+  if (!predicted.show) return;
+  if (!predictedRing) {
+    predictedRing = createRing("strain", "PREDICTED STRAIN", { arrow: false, className: "ring-predicted" });
+    predictedRing.root.setAttribute("role", "img");
+    box.replaceChildren(predictedRing.root);
+  }
+  predictedRing.root.setAttribute("aria-label", predicted.ariaLabel);
+  predictedRing.set({ value: predicted.value, display: predicted.display }, 21);
+}
+
 export function renderDaily(vm, onSelect) {
+  renderPredicted(vm.predicted);
   document.getElementById("daily-date").textContent = vm.dateLine;
   renderStrip(document.getElementById("daily-strip"), vm.strip, { onSelect });
   document.getElementById("daily-percent").replaceChildren(progressBlock(vm.percent, "OF DAILY GOALS"));

@@ -4,6 +4,7 @@ import { weekStart, formatHMMSS } from "./time.js";
 import { classifyWorkout } from "./metrics.js";
 import { formatTime } from "./today.js";
 import { ghost } from "./planned-rows.js";
+import { explainDayStrain } from "./predict-day-strain.js";
 import { sumSeconds } from "./metrics.js";
 import { targetMinutes } from "./ideal-week.js";
 import { itemEnd } from "./schedule.js";
@@ -136,7 +137,26 @@ export function buildProgressViewModel({ plan, schedule, workouts, now, syncAt =
 }
 
 // The Daily Report for one day of this week (dayKey YYYY-MM-DD).
-export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null, dayKey, prediction = null }) {
+// The ring on the Daily Report. finishedDays null = loading or failed. Past days: not shown.
+export function predictedRing({ items, entries, day, today, finishedDays, strainSoFar }) {
+  if (day < today) return { show: false };
+  const missed = new Set((entries ?? []).filter((e) => e.kind === "suggestion" && e.status === "MISSED").map((e) => e.item.id));
+  const plannedItems = items.filter((i) => i.day === day && !missed.has(i.id));
+  const result = finishedDays
+    ? explainDayStrain({ plannedItems, finishedDays, strainSoFar, isToday: day === today })
+    : { value: null, step: "cycle history loading or failed", days: 0 };
+  const value = result.value;
+  return {
+    show: true,
+    value,
+    display: value === null ? "–" : value.toFixed(1),
+    ariaLabel: value === null ? "Predicted strain unavailable" : `Predicted strain ${value.toFixed(1)} out of 21`,
+    step: result.step,
+    days: result.days,
+  };
+}
+
+export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null, dayKey, prediction = null, finishedDays = null, strainSoFar = null }) {
   const ws = weekStart(now);
   const day = [0, 1, 2, 3, 4, 5, 6].find((d) => dateKey(addDays(ws, d)) === dayKey) ?? weekdayIndex(now);
   const today = weekdayIndex(now);
@@ -149,6 +169,7 @@ export function buildDayViewModel({ plan, schedule, workouts, now, syncAt = null
   const summary = mine ? dayVerdict(mine, day, today) : null;
   return {
     dateLine: `${day === today ? "TODAY · " : ""}${shortDate(date)}`,
+    predicted: predictedRing({ items, entries: all, day, today, finishedDays, strainSoFar }),
     strip,
     percent: percentBlock(mine ? dayPercent(mine) : null),
     verdict: summary?.verdict ?? null,

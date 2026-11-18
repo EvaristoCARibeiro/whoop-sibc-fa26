@@ -16,8 +16,9 @@ function svgEl(tag, attrs) {
   return node;
 }
 
-export function createRing(kind, label) {
-  const root = el("div", "ring");
+// options.arrow: false drops the "›" (a ring that is not a link). options.className sizes it.
+export function createRing(kind, label, { arrow = true, className = "" } = {}) {
+  const root = el("div", className ? `ring ${className}` : "ring");
   const dial = el("div", "ring-dial");
   const svg = svgEl("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
   const circle = { cx: 50, cy: 50, r: RADIUS, fill: "none" };
@@ -31,7 +32,7 @@ export function createRing(kind, label) {
   svg.append(track, fill);
   const value = el("div", "ring-value", "—");
   dial.append(svg, value);
-  root.append(dial, el("div", "ring-label", `${label} ›`));
+  root.append(dial, el("div", "ring-label", arrow ? `${label} ›` : label));
 
   return {
     root,

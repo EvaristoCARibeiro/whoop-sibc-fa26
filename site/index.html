@@ -12,8 +12,8 @@
   <title>WHOOP SIBC</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=12">
-  <script type="module" src="./js/main.js?v=12"></script>
+  <link rel="stylesheet" href="./styles.css?v=13">
+  <script type="module" src="./js/main.js?v=13"></script>
 </head>
 <body>
   <main id="signin" class="signin" hidden>
@@ -134,8 +134,13 @@
       </button>
       <span class="page-title">DAILY REPORT</span>
     </header>
-    <h1 class="page-heading daily-heading" tabindex="-1">Daily Report</h1>
-    <p id="daily-date" class="daily-date"></p>
+    <div class="daily-head">
+      <div class="daily-head-text">
+        <h1 class="page-heading daily-heading" tabindex="-1">Daily Report</h1>
+        <p id="daily-date" class="daily-date"></p>
+      </div>
+      <div id="daily-predicted" class="daily-predicted" hidden></div>
+    </div>
     <section id="daily-noplan" class="card daily-noplan" hidden>
       <p class="daily-noplan-title">No plan yet.</p>
       <p class="daily-noplan-body">Start a plan to see your daily report.</p>
